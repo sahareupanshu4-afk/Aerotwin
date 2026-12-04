@@ -1,0 +1,29 @@
+# AeroTwin - starter requirements
+# Install PyTorch separately first (see README), then run:
+#   pip install -r requirements.txt
+
+# Scientific computing
+numpy
+scipy
+pandas
+matplotlib
+
+# Physics-informed ML
+deepxde
+
+# Mesh and 3D data handling
+trimesh
+
+# Backend API
+fastapi
+uvicorn[standard]
+sqlalchemy
+
+# Interactive charts and notebooks
+plotly
+jupyter
+ipykernel
+
+# Code quality
+ruff
+pytest
