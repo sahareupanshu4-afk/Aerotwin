@@ -73,19 +73,6 @@ uvicorn backend.main:app --reload
 
 > Update these commands as the project develops.
 
-## Progress Tracker
-
-| Week | Focus | Status |
-|---|---|---|
-| Week 1 | Heat equation, basic network, React + 3D scaffold | ⬜ Not started |
-| Week 2 | Physics loss, collocation points, heatmap rendering | ⬜ Not started |
-| Week 3 | Inverse problem, time slider | ⬜ Not started |
-| Week 4 | GPU optimization, charts, polish | ⬜ Not started |
-
-## Results
-
-_Add plots, error maps, benchmark tables and dashboard screenshots here as they become available._
-
 ## Git Workflow
 
 - Each member works **only on their own branch** (`member-[name]`) and commits daily.
