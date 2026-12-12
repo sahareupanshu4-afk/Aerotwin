@@ -1,57 +1,73 @@
-# **1D Heat Equation – Simple Notes**
+# 1D Heat Equation – Analytical Solution
 
-## **1. Introduction**
+## 1. Heat Equation
 
-The 1D Heat Equation explains how heat transfers through a straight object, such as a metal rod, over time.
+The one-dimensional heat equation is:
 
-## **2. Heat Equation**
-
-\\[ \boxed{\frac{\partial u}{\partial t} =\alpha\frac{\partial^2u}{\partial x^2}} \\]
+$$
+\frac{\partial u}{\partial t}
+=
+\alpha \frac{\partial^2 u}{\partial x^2}
+$$
 
 Where:
+- u = Temperature
+- t = Time
+- x = Position
+- α = Thermal diffusivity
 
-- \\(u\\) = Temperature
-- \\(x\\) = Position
-- \\(t\\) = Time
-- \\(\alpha\\) = Thermal diffusivity
+## 2. Initial Condition
 
-## **3. Initial Condition**
+$$
+u(x,0)=\sin\left(\frac{\pi x}{L}\right)
+$$
 
-\\[ u(x,0)=\sin(\pi x) \\]
+## 3. Boundary Conditions
 
-It represents the initial temperature of the rod.
+$$
+u(0,t)=0
+$$
 
-## **4. Boundary Conditions**
+$$
+u(L,t)=0
+$$
 
-\\[ u(0,t)=0 \\]
+## 4. Analytical Solution
 
-\\[ u(1,t)=0 \\]
+For these initial and boundary conditions:
 
-Both ends of the rod have zero temperature.
+$$
+u(x,t)=
+\sin\left(\frac{\pi x}{L}\right)
+e^{-\alpha\left(\frac{\pi}{L}\right)^2t}
+$$
 
-## **5. Analytical Solution**
+This equation gives the temperature at any position and time.
 
-\\[ \boxed{u(x,t)=\sin(\pi x)e^{-\alpha\pi^2t}} \\]
-
-It calculates the temperature at any position and time.
-
-## **6. Simple Example**
+## 5. Worked Example
 
 Given:
 
-- \\(x=0.5\\)
-- \\(t=0.1\\)
-- \\(\alpha=1\\)
+- α = 0.1
+- L = 1
+- x = 0.5
+- t = 1
 
-Substitute the values:
+Substitute into the analytical solution:
 
-\\[ u(0.5,0.1)=\sin(\pi\times0.5)e^{-\pi^2(0.1)} \\]
+$$
+u(0.5,1)=
+\sin(\pi \times 0.5)e^{-0.1\pi^2}
+$$
 
-\\[ \boxed{u(0.5,0.1)=0.3727} \\]
+$$
+u(0.5,1)=1\times e^{-0.98696}
+$$
 
-## **7. Conclusion**
+$$
+\boxed{u(0.5,1)\approx 0.3727}
+$$
 
-- The heat equation explains heat transfer.
-- The analytical solution calculates temperature.
-- It helps us check the accuracy of our PINN model.
-- It is used as a baseline in the AeroTwin project.
+## 6. Conclusion
+
+The analytical solution calculates temperature at different positions and times. It can be used as a reference to compare the results of the PINN model.
