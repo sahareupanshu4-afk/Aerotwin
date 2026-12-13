@@ -5,7 +5,7 @@ function PlaceholderBlade() {
   return (
     <mesh position={[0, 0, 0]} rotation={[0, 0, 0.1]}>
       <cylinderGeometry args={[0.25, 0.6, 3.5, 16]} />
-      <meshStandardMaterial color="#38bdf8" wireframe />
+      <meshStandardMaterial color="#cc6386" wireframe />
     </mesh>
   );
 }
