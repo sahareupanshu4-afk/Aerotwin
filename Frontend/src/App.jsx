@@ -1,11 +1,40 @@
+import { useMemo } from 'react';
+import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import bladeData from './assets/blade_mesh.json';
 import './App.css';
-function PlaceholderBlade() {
+
+function RealBlade() {
+  const geometry = useMemo(() => {
+    const geo = new THREE.BufferGeometry();
+
+    const vertices = new Float32Array(bladeData.vertices.flat());
+    const indices = new Uint32Array(bladeData.faces.flat());
+
+    geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+
+    geo.computeVertexNormals();
+    geo.center();
+
+    geo.computeBoundingSphere();
+    if (geo.boundingSphere && geo.boundingSphere.radius > 0) {
+      const scale = 2.0 / geo.boundingSphere.radius;
+      geo.scale(scale, scale, scale);
+    }
+
+    return geo;
+  }, []);
+
   return (
-    <mesh position={[0, 0, 0]} rotation={[0, 0, 0.1]}>
-      <cylinderGeometry args={[0.25, 0.6, 3.5, 16]} />
-      <meshStandardMaterial color="#cc6386" wireframe />
+    <mesh geometry={geometry} rotation={[0, 0, 0.1]}>
+      <meshStandardMaterial
+        color="#60a5fa"
+        roughness={0.35}
+        metalness={0.4}
+        side={THREE.DoubleSide}
+      />
     </mesh>
   );
 }
@@ -28,7 +57,7 @@ export default function App() {
         <Canvas>
           <ambientLight intensity={0.8} />
           <directionalLight position={[5, 5, 5]} intensity={1} />
-          <PlaceholderBlade />
+          <RealBlade />
           <OrbitControls />
         </Canvas>
 
