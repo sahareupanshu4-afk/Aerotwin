@@ -1,7 +1,12 @@
 
 from fastapi import FastAPI
 
+from database.connection import engine
+from database.schema import Base
+
 app = FastAPI(title="AeroTwin API")
+
+Base.metadata.create_all(bind=engine)
 
 
 @app.get("/health")
