@@ -7,11 +7,10 @@ AeroTwin uses a **Physics-Informed Neural Network (PINN)** to predict how heat s
 ## Team
 
 | Member | Role | GitHub Branch |
-|---|---|---|
-| [upanshu] | Team Lead + PINN Core | `upanshu` |
-| [ganershwara] | Inverse Problem + Validation | `ganershwara` |
-| [kaveri] | Data + Backend | `kaveri` |
-| [safura] | Frontend + Visualization | `safura` |
+| Upanshu | Team Lead + PINN Core | 
+| Ganeswara | Inverse Problem + Validation 
+| Kaveri | Data + Backend | 
+| Safura | Frontend + Visualization | 
 
 ## Project Overview
 
@@ -73,9 +72,10 @@ uvicorn backend.main:app --reload
 
 > Update these commands as the project develops.
 
+
 ## Git Workflow
 
-- Each member works **only on their own branch** (`member-[name]`) and commits daily.
+- Each member works **only on their own branch** (`upanshu`, `ganershwara`, `kaveri`, `safura`) and commits daily.
 - Changes reach `main` through **pull requests**, merged by the team lead.
 - Write clear commit messages, for example `Add autograd PDE residual loss`.
 
