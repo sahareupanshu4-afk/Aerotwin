@@ -7,11 +7,10 @@ AeroTwin uses a **Physics-Informed Neural Network (PINN)** to predict how heat s
 ## Team
 
 | Member | Role | GitHub Branch |
-|---|---|---|
-| [upanshu] | Team Lead + PINN Core | `upanshu` |
-| [ganershwara] | Inverse Problem + Validation | `ganershwara` |
-| [kaveri] | Data + Backend | `kaveri` |
-| [safura] | Frontend + Visualization | `safura` |
+| Upanshu | Team Lead + PINN Core | 
+| Ganeswara | Inverse Problem + Validation 
+| Kaveri | Data + Backend | 
+| Safura | Frontend + Visualization | 
 
 ## Project Overview
 
@@ -73,22 +72,10 @@ uvicorn backend.main:app --reload
 
 > Update these commands as the project develops.
 
-## Progress Tracker
-
-| Week | Focus | Status |
-|---|---|---|
-| Week 1 | Heat equation, basic network, React + 3D scaffold | ⬜ Not started |
-| Week 2 | Physics loss, collocation points, heatmap rendering | ⬜ Not started |
-| Week 3 | Inverse problem, time slider | ⬜ Not started |
-| Week 4 | GPU optimization, charts, polish | ⬜ Not started |
-
-## Results
-
-_Add plots, error maps, benchmark tables and dashboard screenshots here as they become available._
 
 ## Git Workflow
 
-- Each member works **only on their own branch** (`member-[name]`) and commits daily.
+- Each member works **only on their own branch** (`upanshu`, `ganershwara`, `kaveri`, `safura`) and commits daily.
 - Changes reach `main` through **pull requests**, merged by the team lead.
 - Write clear commit messages, for example `Add autograd PDE residual loss`.
 

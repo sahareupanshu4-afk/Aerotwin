@@ -27,3 +27,4 @@ ipykernel
 # Code quality
 ruff
 pytest
+
