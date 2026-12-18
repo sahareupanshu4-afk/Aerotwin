@@ -63,8 +63,8 @@ body,
   padding: 8px 16px;
   font-size: 0.75rem;
   font-weight: 500;
-  color: #334155;
-  background: rgba(255, 255, 255, 0.72);
+  color: #f5f82c;
+  background: rgba(201, 25, 25, 0.72);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(15, 23, 42, 0.08);
@@ -138,17 +138,10 @@ body,
 }
 
 .legend-bar {
-  height: 8px;
-  width: 100%;
+  width: 220px;
+  height: 10px;
   border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    #2563eb 0%,
-    #38bdf8 26%,
-    #34d399 50%,
-    #fbbf24 75%,
-    #ef4444 100%
-  );
+  background: linear-gradient(90deg, #2563eb 0%, #06b6d4 33%, #facc15 66%, #ef4444 100%);
 }
 
 .legend-scale {

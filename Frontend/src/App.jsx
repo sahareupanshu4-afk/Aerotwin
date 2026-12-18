@@ -4,10 +4,13 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import './App.css';
 
-function SculptedTurbineBlade() {
+const MIN_TEMP = 300;
+const MAX_TEMP = 1200;
+
+function SculptedTurbineBlade({ minTemp = MIN_TEMP, maxTemp = MAX_TEMP }) {
   const meshRef = useRef();
 
-  // Build an actual curved, twisted airfoil blade geometry
+  // Build curved, twisted airfoil blade geometry + vertex temperature colors
   const bladeGeometry = useMemo(() => {
     const shape = new THREE.Shape();
     shape.moveTo(0, -0.45);
@@ -26,26 +29,63 @@ function SculptedTurbineBlade() {
 
     geom.center();
 
-    // Apply aerodynamic twist and subtle taper along the blade span
     const pos = geom.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+
+    // Blue -> Cyan -> Yellow -> Red thermal ramp
+    const cold = new THREE.Color('#2563eb');
+    const coolMid = new THREE.Color('#06b6d4');
+    const warmMid = new THREE.Color('#facc15');
+    const hot = new THREE.Color('#ef4444');
+    const tmpColor = new THREE.Color();
+
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
 
-      const t = (z + 1.5) / 3.0; // 0 at root, 1 at tip
-      const angle = t * 0.55; // graceful aerodynamic twist
-      const taper = 1 - t * 0.28; // slight taper toward tip
+      // Normalize span z from [-1.54, 1.54] -> [0, 1] (0 = root, 1 = tip)
+      const spanNorm = THREE.MathUtils.clamp((z + 1.54) / 3.08, 0, 1);
+
+      // Aerodynamic twist and subtle taper along the blade span
+      const angle = spanNorm * 0.55;
+      const taper = 1 - spanNorm * 0.28;
 
       const nx = (x * Math.cos(angle) - y * Math.sin(angle)) * taper;
       const ny = (x * Math.sin(angle) + y * Math.cos(angle)) * taper;
 
       pos.setXYZ(i, nx, ny, z);
+
+      // Dummy temperature field: hotter toward tip (z) & leading edge (+y)
+      const leadingEdgeNorm = THREE.MathUtils.clamp((y + 0.45) / 1.07, 0, 1);
+      const dummyTemp =
+        minTemp +
+        (maxTemp - minTemp) * (0.65 * spanNorm + 0.35 * leadingEdgeNorm);
+
+      const t = THREE.MathUtils.clamp(
+        (dummyTemp - minTemp) / (maxTemp - minTemp),
+        0,
+        1
+      );
+
+      // Smooth 4-stop gradient so mid-temperatures stay vibrant instead of muddy
+      if (t < 0.33) {
+        tmpColor.lerpColors(cold, coolMid, t / 0.33);
+      } else if (t < 0.66) {
+        tmpColor.lerpColors(coolMid, warmMid, (t - 0.33) / 0.33);
+      } else {
+        tmpColor.lerpColors(warmMid, hot, (t - 0.66) / 0.34);
+      }
+
+      colors[i * 3] = tmpColor.r;
+      colors[i * 3 + 1] = tmpColor.g;
+      colors[i * 3 + 2] = tmpColor.b;
     }
 
+    geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geom.computeVertexNormals();
     return geom;
-  }, []);
+  }, [minTemp, maxTemp]);
 
   // Gentle studio float
   useFrame((state) => {
@@ -58,11 +98,11 @@ function SculptedTurbineBlade() {
     <group ref={meshRef} rotation={[Math.PI / 2 - 0.18, 0.2, 0.35]}>
       <mesh geometry={bladeGeometry} castShadow receiveShadow>
         <meshPhysicalMaterial
-          color="#cbd5e1"
-          metalness={0.35}
-          roughness={0.22}
-          clearcoat={0.8}
-          clearcoatRoughness={0.15}
+          vertexColors
+          metalness={0.18}
+          roughness={0.28}
+          clearcoat={0.6}
+          clearcoatRoughness={0.2}
         />
       </mesh>
     </group>
@@ -75,24 +115,24 @@ export default function App() {
       {/* Editorial Minimal Header */}
       <header className="top-bar">
         <div className="title-stack">
-          <span className="eyebrow">Thermal Digital Twin • Week 01</span>
+          <span className="eyebrow">Thermal Digital Twin • Week 02</span>
           <h1 className="main-title">AeroTwin Studio</h1>
         </div>
         <div className="badge-pill">
           <span className="pulse-dot" />
-          <span>Turbine Airfoil Mesh</span>
+          <span>Dummy Thermal Field</span>
         </div>
       </header>
 
       {/* Sunlit Studio 3D Canvas */}
       <div className="canvas-wrapper">
         <Canvas camera={{ position: [0, 0.9, 4.8], fov: 40 }}>
-          <ambientLight intensity={0.9} />
-          <directionalLight position={[6, 10, 6]} intensity={1.6} color="#ffffff" />
-          <directionalLight position={[-6, 4, -4]} intensity={0.8} color="#bae6fd" />
+          <ambientLight intensity={0.95} />
+          <directionalLight position={[6, 10, 6]} intensity={1.4} color="#ffffff" />
+          <directionalLight position={[-6, 4, -4]} intensity={0.7} color="#bae6fd" />
           <directionalLight position={[0, -5, 4]} intensity={0.4} color="#fed7aa" />
 
-          <SculptedTurbineBlade />
+          <SculptedTurbineBlade minTemp={MIN_TEMP} maxTemp={MAX_TEMP} />
 
           <ContactShadows
             position={[0, -1.85, 0]}
@@ -122,9 +162,9 @@ export default function App() {
           </div>
           <div className="legend-bar" />
           <div className="legend-scale">
-            <span>300 K</span>
-            <span>750 K</span>
-            <span>1200 K</span>
+            <span>{MIN_TEMP} K</span>
+            <span>{Math.round((MIN_TEMP + MAX_TEMP) / 2)} K</span>
+            <span>{MAX_TEMP} K</span>
           </div>
         </div>
       </div>
