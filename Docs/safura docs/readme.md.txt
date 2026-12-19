@@ -57,4 +57,15 @@ Open the local URL shown in the terminal (default: `http://localhost:5173`) in y
 - **3D Turbine Blade Viewport:** Interactive Three.js canvas rendering the placeholder turbine blade mesh.
 - **Camera & Lighting:** Ambient and directional lighting with `OrbitControls` (drag to rotate, scroll to zoom).
 - **Thermal Color Legend:** Blue-to-red temperature scale indicator.
--
+
+
+Week 2, Day 3 — December 19, 2026
+
+Tasks Completed:
+• Created Frontend/src/api.js with fetchTemperatures(points) to send batch [x, y, z, t] vertex coordinates to the /predict endpoint.
+• Updated Frontend/src/App.jsx to dynamically colour the 3D turbine blade mesh vertices from predicted temperatures and scale the thermal gradient legend (min to max Kelvin).
+• Added a live API status badge (Live PINN Thermal Field) with automatic dummy-data fallback when the endpoint is unreachable.
+• Verified end-to-end live API integration locally against a CORS-enabled FastAPI mock server.
+• Configured VITE_API_URL=https://aerotwin-km9h.onrender.com in Frontend/.env.
+Blockers / Notes:
+• Live requests to https://aerotwin-km9h.onrender.com/predict are currently blocked by browser CORS policy (No 'Access-Control-Allow-Origin' header). Shared the CORSMiddleware snippet with Kaveri so live Render predictions will populate automatically once redeployed.
