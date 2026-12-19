@@ -1,11 +1,21 @@
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from database.connection import engine
 from database.schema import Base
 
 app = FastAPI(title="AeroTwin API")
+
+# Enable CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 Base.metadata.create_all(bind=engine)
 
@@ -41,6 +51,3 @@ def predict(request: PredictionRequest):
     return {
         "temperatures": temperatures
     }
-print("REGISTERED ROUTES:")
-for route in app.routes:
-    print(route.path)
