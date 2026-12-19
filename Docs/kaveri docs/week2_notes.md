@@ -19,3 +19,13 @@
 - Checked that all generated values were within the specified ranges.
 
 **Result:** Collocation point generation and boundary verification completed successfully.
+## December 19 – Batch Prediction API and Testing
+
+- Updated the /predict endpoint to accept multiple points in one request.
+- Added temperature predictions for each input point.
+- Added three API tests for health check, batch prediction, and invalid input.
+- Successfully ran all three tests.
+- Deployed the FastAPI application on Render.
+- Shared the live API URL and Swagger documentation with Safura for frontend integration.
+
+Live API: https://aerotwin-km9h.onrender.com

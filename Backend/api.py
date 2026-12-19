@@ -41,3 +41,6 @@ def predict(request: PredictionRequest):
     return {
         "temperatures": temperatures
     }
+print("REGISTERED ROUTES:")
+for route in app.routes:
+    print(route.path)
