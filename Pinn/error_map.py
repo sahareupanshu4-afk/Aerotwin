@@ -1,4 +1,4 @@
-
+from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -38,7 +38,10 @@ for ax, (data, title) in zip(axes, plots):
     fig.colorbar(contour, ax=ax)
 
 plt.tight_layout()
-plt.savefig("error_map.png", dpi=300)
+output_dir = Path(__file__).resolve().parent.parent / "Docs" / "ganeswara docs"
+output_dir.mkdir(parents=True, exist_ok=True)
+
+plt.savefig(output_dir / "error_map.png", dpi=300)
 plt.show()
 
 print("Error map generated successfully!")
