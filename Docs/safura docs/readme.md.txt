@@ -68,4 +68,7 @@ Tasks Completed:
 • Verified end-to-end live API integration locally against a CORS-enabled FastAPI mock server.
 • Configured VITE_API_URL=https://aerotwin-km9h.onrender.com in Frontend/.env.
 Blockers / Notes:
-• Live requests to https://aerotwin-km9h.onrender.com/predict are currently blocked by browser CORS policy (No 'Access-Control-Allow-Origin' header). Shared the CORSMiddleware snippet with Kaveri so live Render predictions will populate automatically once redeployed.
+## Week 2, Day 4 (Dec 20)
+- Added loading and error states (with an error alert banner and Retry button) for `/predict` API requests in `src/api.js` and `src/App.jsx`.
+- Added a 15-second timeout via `AbortController` to handle Render backend cold starts.
+- Built a Simulation Time (`t`) slider (`0.0s` – `1.0s`) with debounced `/predict` calls to dynamically recolor the turbine blade mesh over time.
