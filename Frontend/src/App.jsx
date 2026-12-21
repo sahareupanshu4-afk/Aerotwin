@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { fetchTemperatures } from './api';
+import bladeMeshData from './assets/blade_mesh.json';
 import './App.css';
 
 // Helper to apply a temperature array onto the mesh's vertex color buffer
@@ -45,7 +46,7 @@ function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
   colorAttr.needsUpdate = true;
 }
 
-function SculptedTurbineBlade({
+function TurbineBladeMesh({
   time,
   retryCount,
   onLoadingChange,
@@ -55,49 +56,44 @@ function SculptedTurbineBlade({
   const meshRef = useRef();
   const baseRangeRef = useRef(null);
 
-  // 1. Build curved, twisted airfoil geometry + initial dummy fallback colors
-  const bladeGeometry = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(0, -0.45);
-    shape.bezierCurveTo(0.22, -0.45, 0.26, 0.1, 0.04, 0.55);
-    shape.quadraticCurveTo(0, 0.62, -0.04, 0.55);
-    shape.bezierCurveTo(-0.14, 0.15, -0.18, -0.45, 0, -0.45);
+  // 1. Build BufferGeometry from Kaveri's blade_mesh.json + precompute [0, 1] normalized points
+  const { bladeGeometry, normalizedBasePoints } = useMemo(() => {
+    const geom = new THREE.BufferGeometry();
 
-    const geom = new THREE.ExtrudeGeometry(shape, {
-      depth: 3.0,
-      bevelEnabled: true,
-      bevelSegments: 8,
-      steps: 36,
-      bevelSize: 0.03,
-      bevelThickness: 0.04,
-    });
+    const rawVertices = bladeMeshData.vertices;
+    const flatPositions = new Float32Array(rawVertices.flat());
+    geom.setAttribute('position', new THREE.BufferAttribute(flatPositions, 3));
 
+    const flatIndices = bladeMeshData.faces.flat();
+    geom.setIndex(flatIndices);
+
+    // Compute [0, 1] normalized coordinates from original JSON vertices for /predict
+    const xs = rawVertices.map((v) => v[0]);
+    const ys = rawVertices.map((v) => v[1]);
+    const zs = rawVertices.map((v) => v[2]);
+
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+
+    const norm = (val, min, max) =>
+      max === min ? 0 : THREE.MathUtils.clamp((val - min) / (max - min), 0, 1);
+
+    const normPoints = rawVertices.map(([x, y, z]) => [
+      norm(x, minX, maxX),
+      norm(y, minY, maxY),
+      norm(z, minZ, maxZ),
+    ]);
+
+    // Center visually in the 3D scene without changing the normalized API coordinates
     geom.center();
-
-    const pos = geom.attributes.position;
-    const dummyTemps = new Float32Array(pos.count);
-
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-
-      const spanNorm = THREE.MathUtils.clamp((z + 1.54) / 3.08, 0, 1);
-      const angle = spanNorm * 0.55;
-      const taper = 1 - spanNorm * 0.28;
-
-      const nx = (x * Math.cos(angle) - y * Math.sin(angle)) * taper;
-      const ny = (x * Math.sin(angle) + y * Math.cos(angle)) * taper;
-
-      pos.setXYZ(i, nx, ny, z);
-
-      const leadingEdgeNorm = THREE.MathUtils.clamp((y + 0.45) / 1.07, 0, 1);
-      dummyTemps[i] = 300 + 900 * (0.65 * spanNorm + 0.35 * leadingEdgeNorm);
-    }
-
-    applyThermalColors(geom, dummyTemps, 300, 1200);
     geom.computeVertexNormals();
-    return geom;
+
+    // Initial dummy fallback gradient along Z (span)
+    const dummyTemps = rawVertices.map(([, , z]) => 300 + 900 * norm(z, minZ, maxZ));
+    applyThermalColors(geom, dummyTemps, 300, 1200);
+
+    return { bladeGeometry: geom, normalizedBasePoints: normPoints };
   }, []);
 
   // 2. Fetch live temperatures whenever time (t) or retryCount changes
@@ -105,12 +101,8 @@ function SculptedTurbineBlade({
     let isCancelled = false;
 
     async function loadLivePredictions() {
-      const pos = bladeGeometry.attributes.position;
-      const points = [];
-
-      for (let i = 0; i < pos.count; i++) {
-        points.push([pos.getX(i), pos.getY(i), pos.getZ(i), time]);
-      }
+      const tNorm = THREE.MathUtils.clamp(time, 0, 1);
+      const points = normalizedBasePoints.map(([nx, ny, nz]) => [nx, ny, nz, tNorm]);
 
       try {
         onLoadingChange(true);
@@ -126,10 +118,7 @@ function SculptedTurbineBlade({
         const maxT = Math.max(...temperatures);
 
         if (!baseRangeRef.current) {
-          baseRangeRef.current = {
-            min: minT,
-            max: maxT
-          };
+          baseRangeRef.current = { min: minT, max: maxT };
         }
 
         const { min: scaleMin, max: scaleMax } = baseRangeRef.current;
@@ -147,14 +136,13 @@ function SculptedTurbineBlade({
       }
     }
 
-    // Short debounce so dragging the slider doesn't flood the API
     const timer = setTimeout(loadLivePredictions, 150);
 
     return () => {
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [bladeGeometry, time, retryCount, onLoadingChange, onErrorChange, onRangeChange]);
+  }, [bladeGeometry, normalizedBasePoints, time, retryCount, onLoadingChange, onErrorChange, onRangeChange]);
 
   // Gentle studio float
   useFrame((state) => {
@@ -193,7 +181,6 @@ export default function App() {
 
   return (
     <div className="app-container">
-      {/* Editorial Minimal Header */}
       <header className="top-bar">
         <div className="title-stack">
           <span className="eyebrow">Thermal Digital Twin • Week 02</span>
@@ -206,7 +193,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* Error Alert Banner */}
       {error && (
         <div className="error-banner" role="alert">
           <span>⚠️ {error}</span>
@@ -220,15 +206,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Sunlit Studio 3D Canvas */}
       <div className="canvas-wrapper">
-        <Canvas camera={{ position: [0, 0.9, 4.8], fov: 40 }}>
+        <Canvas camera={{ position: [0, 0.9, 4.2], fov: 40 }}>
           <ambientLight intensity={0.95} />
           <directionalLight position={[6, 10, 6]} intensity={1.4} color="#ffffff" />
           <directionalLight position={[-6, 4, -4]} intensity={0.7} color="#bae6fd" />
           <directionalLight position={[0, -5, 4]} intensity={0.4} color="#fed7aa" />
 
-          <SculptedTurbineBlade
+          <TurbineBladeMesh
             time={time}
             retryCount={retryCount}
             onLoadingChange={setLoading}
@@ -237,7 +222,7 @@ export default function App() {
           />
 
           <ContactShadows
-            position={[0, -1.85, 0]}
+            position={[0, -1.65, 0]}
             opacity={0.28}
             scale={8}
             blur={2.4}
@@ -247,13 +232,12 @@ export default function App() {
           <OrbitControls
             enableDamping
             dampingFactor={0.05}
-            minDistance={2.2}
-            maxDistance={9}
+            minDistance={1.8}
+            maxDistance={8}
           />
         </Canvas>
       </div>
 
-      {/* Bottom Floating Dock */}
       <div className="bottom-dock">
         <div className="time-control-pill">
           <div className="time-header">

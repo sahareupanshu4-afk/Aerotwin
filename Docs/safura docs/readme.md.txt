@@ -72,3 +72,16 @@ Blockers / Notes:
 - Added loading and error states (with an error alert banner and Retry button) for `/predict` API requests in `src/api.js` and `src/App.jsx`.
 - Added a 15-second timeout via `AbortController` to handle Render backend cold starts.
 - Built a Simulation Time (`t`) slider (`0.0s` – `1.0s`) with debounced `/predict` calls to dynamically recolor the turbine blade mesh over time.
+
+## Dec 21, 2026 – Live `/predict` Heatmap, `blade_mesh.json` & Time Slider Integration
+
+### Tasks Completed
+- **Integrated `blade_mesh.json` into 3D Scene:** Replaced the placeholder geometry with Kaveri's `blade_mesh.json` (`vertices` and `faces` loaded into a Three.js `BufferGeometry`), centered visually in the viewport with OrbitControls and studio lighting.
+- **Resolved `/predict` Coordinate Normalization (`400` Error):** Precomputed `[0, 1]` normalized coordinates from the raw mesh bounding box (`z` scaled from `[0, 2.0]` to `[0, 1]`) so all `[x, y, z, t]` inputs satisfy the backend's `[0, 1]` validation constraints.
+- **Live Thermal Heatmap & Time Slider:** Connected the time slider (`t` from `0.00` to `1.00` in `0.05` steps) to `/predict`, dynamically updating vertex colors along the blue-to-red thermal gradient and syncing the Kelvin (K) legend scale with live predicted temperature ranges.
+- **Error Handling & Documentation:** Verified loading states, abort/timeout handling in `api.js`, fallback rendering, and documented setup/run steps in `Frontend/README.md`.
+
+### Status
+- **Completed:** Full end-to-end frontend integration with Kaveri's `blade_mesh.json` and live `/predict` endpoint.
+- **Next Steps:** Commit and push final updates to the `safura` branch on GitHub.
+-
