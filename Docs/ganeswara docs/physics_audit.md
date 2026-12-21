@@ -1,113 +1,70 @@
-# Physics Audit – AeroTwin
+# AeroTwin – PINN Physics Audit
 
-## 1. Introduction
+## 1. Objective
 
-The Physics Audit is performed to verify whether the Physics-Informed Neural Network (PINN) follows the 1D heat equation correctly.
+To compare the trained Physics-Informed Neural Network (PINN) with the analytical solution of the one-dimensional heat equation.
 
-The main objective is to evaluate the physical consistency of the predicted temperature distribution by comparing it with the analytical baseline solution and calculating the PDE residual.
+## 2. Governing Equation
 
-## 2. What We Check
+\[
+u_t = \alpha u_{xx}
+\]
 
-The following validations are performed:
+Thermal diffusivity: \(\alpha = 0.1\)
 
-1. **Baseline Comparison:** Compare the analytical baseline solution with the PINN predicted temperature.
-2. **Error Map:** Calculate the absolute difference between the baseline and PINN prediction.
-3. **Physics Residual:** Verify whether the predicted temperature satisfies the 1D heat equation.
-4. **Residual Statistics:** Calculate mean absolute residual, maximum absolute residual and RMS residual.
-5. **Boundary Behaviour:** Check whether the temperature prediction follows the expected boundary conditions.
+## 3. Analytical Baseline
 
-## 3. How We Check
+\[
+u(x,t) = \sin(\pi x) \exp(-\alpha \pi^2 t)
+\]
 
-### 3.1 Baseline Comparison
+## 4. PINN Model
 
-The analytical solution is used as a reference to evaluate the PINN prediction.
+- Architecture: Fully Connected Neural Network
+- Input: x, y, z, t
+- Hidden Layers: 4
+- Neurons per Layer: 64
+- Activation: Tanh
+- Checkpoint: `Pinn/pinn.pt`
 
-The temperature distributions are compared over spatial and time coordinates.
+## 5. Error Map
 
-### 3.2 Error Map
+The trained PINN prediction is compared with the analytical baseline on a 100 × 100 spatial-temporal grid.
 
-The absolute error is calculated using:
+The y and z coordinates are fixed at 0.5.
 
-Error = |Baseline - PINN Prediction|
+![PINN Error Map](error_map.png)
 
-Three plots are generated:
+## 6. Error Metrics
 
-- Analytical baseline solution.
-- Dummy PINN prediction.
-- Absolute error map.
+The following metrics were calculated by comparing the trained PINN predictions with the analytical baseline.
 
-A smaller error indicates better agreement between the baseline and PINN prediction.
+- Mean Absolute Error (MAE): **0.00209962**
+- Root Mean Squared Error (RMSE): **0.00216854**
+- Maximum Absolute Error: **0.00454487**
 
-### 3.3 Physics Residual Check
+### Observations
 
-The 1D heat equation is:
-
-u_t = alpha * u_xx
-
-The PDE residual is:
-
-R = u_t - alpha * u_xx
-
-Where:
-
-- u_t represents the first derivative of temperature with respect to time.
-- u_xx represents the second derivative of temperature with respect to position.
-- alpha represents thermal diffusivity.
-
-NumPy numerical differentiation is used to calculate the derivatives.
-
-The residual is evaluated across the spatial and time grid.
-
-### 3.4 Residual Statistics
-
-Three statistical measurements are calculated:
-
-- Mean Absolute Residual.
-- Maximum Absolute Residual.
-- Root Mean Square (RMS) Residual.
-
-Boundary points are excluded from the residual statistics to reduce the influence of numerical differentiation near the edges.
-
-## 4. Expected Results
-
-| Validation | Expected Result |
-|---|---|
-| Baseline comparison | PINN prediction close to analytical solution |
-| Error map | Small absolute error |
-| Mean residual | Close to zero |
-| Maximum residual | As small as possible |
-| RMS residual | Low residual value |
-| Boundary conditions | Temperature satisfies specified boundaries |
-
-The dummy PINN prediction is currently used for preliminary testing. Once actual PINN training is completed, the trained model predictions will replace the dummy values.
-
-The residual threshold of 0.01 is used as a preliminary validation criterion, not a universal accuracy guarantee.
-
-## 5. Files and Outputs
-
-The following files are used for physics validation:
-
-- `Pinn/error_map.py` – Generates baseline, dummy PINN and absolute error plots.
-- `Pinn/residual_check.py` – Calculates PDE residual and residual statistics.
-- `Docs/ganeswara docs/error_map.png` – Stores the error visualization.
-- `Docs/ganeswara docs/residual_map.png` – Stores the residual visualization.
-
-## 6. Error Identification
-
-Possible issues identified during validation include:
-
-1. Large differences between baseline and PINN predictions.
-2. High PDE residual values.
-3. Incorrect temperature behaviour near boundaries.
-4. Numerical differentiation errors.
-5. Predictions that do not follow the expected heat equation behaviour.
-
-These observations help identify areas requiring improvement in the PINN model.
+- The PINN predictions are close to the analytical baseline on the evaluated grid.
+- The MAE and RMSE indicate small average prediction errors.
+- The maximum absolute error represents the largest observed prediction difference.
 
 ## 7. Conclusion
 
-The Physics Audit provides a systematic approach to checking the accuracy and physical consistency of the PINN model.
+The trained PINN was successfully evaluated against the analytical solution of the one-dimensional heat equation.
 
-By using baseline comparison, error maps and PDE residual analysis, the model can be evaluated before and after training.
+The computed error metrics show good agreement between the two solutions on the evaluated spatial-temporal grid. The generated error map provides a visual representation of the prediction differences.
 
-The current scripts use dummy PINN predictions for preliminary validation. Final validation will be performed using the trained PINN model.
+##  Error Map Visualizations
+
+### PINN vs Analytical Error Map
+
+![Error Map](error_map.png)
+
+### PINN vs Baseline Comparison
+
+![Comparison Plot](comparison_plot.png)
+
+### Physics Residual Map
+
+![Residual Map](residual_map.png)
