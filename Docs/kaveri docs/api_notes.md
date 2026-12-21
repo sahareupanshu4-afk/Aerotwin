@@ -11,15 +11,17 @@ Checks whether the API is running.
 ```
 
 ### POST /predict
-Accepts four input parameters:
+Uses the trained PINN model (`Pinn/pinn.pt`) to predict temperatures.
+
+It accepts four input parameters:
 - `x` – X coordinate
 - `y` – Y coordinate
 - `z` – Z coordinate
 - `t` – Time
 
-It returns the calculated temperature using the current placeholder formula:
+All input values must be between 0 and 1.
 
-`temperature = 100 + 2*x + 3*y + 4*z + 0.5*t`
+The API uses a trained PyTorch model with 4 hidden layers and 64 neurons per layer. It returns predicted temperatures using the trained model instead of the previous placeholder formula.
 
 ### POST /runs
 Saves a training run in the SQLite database.
@@ -49,7 +51,17 @@ python -m uvicorn api:app --reload --app-dir Backend
 
 The API will start locally.
 
-## 3. Database Tables
+## 3. Trained PINN Model
+
+- Model architecture: Fully connected neural network.
+- Hidden layers: 4
+- Neurons per layer: 64
+- Framework: PyTorch
+- Model file: `Pinn/pinn.pt`
+
+The trained model is loaded when the API starts. The current model was trained on a heat-equation test problem.
+
+## 4. Database Tables
 
 The project uses SQLite with SQLAlchemy.
 
@@ -65,17 +77,20 @@ The following tables are created:
 
 The database tables are automatically created when the API starts.
 
-## 4. Database Connection
+## 5. Database Connection
 
 The `connection.py` file creates the SQLAlchemy database engine and session factory (`SessionLocal`).
 
-## 5. Endpoint Testing
+## 6. Endpoint Testing
 
 The following endpoints were tested successfully using FastAPI Swagger UI:
 
 - `GET /health` – API health check.
-- `POST /predict` – Batch temperature prediction.
+- `POST /predict` – Successfully generated temperature predictions using the trained PINN model.
+- `POST /predict` – Correctly rejected inputs outside the allowed range with a 400 error.
 - `POST /runs` – Successfully saved a training run with parameters and losses.
-- `GET /runs` – Successfully retrieved the saved training run with its parameters and losses.
+- `GET /runs` – Successfully retrieved saved training runs.
 
-All tested endpoints returned successful responses.
+Automated testing was also performed using pytest.
+
+**Test result:** 3 passed, 0 failed.

@@ -1,13 +1,31 @@
 
+import math
+import sys
+from pathlib import Path
+from typing import Optional
+
+import torch
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
 
 from database.connection import engine, SessionLocal
 from database.schema import Base, Run, Parameter, Loss
 
+
+# Project directory
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Add project root to Python path
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+# Import PINN model
+from Pinn.model import PINN
+
+
 app = FastAPI(title="AeroTwin API")
+
 
 # Enable CORS middleware
 app.add_middleware(
@@ -18,10 +36,47 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# Create database tables
 Base.metadata.create_all(bind=engine)
 
 
+# -----------------------------------
+# Load the trained PINN model
+# -----------------------------------
+
+MODEL_PATH = PROJECT_ROOT / "Pinn" / "pinn.pt"
+
+device = torch.device("cpu")
+
+if not MODEL_PATH.is_file():
+    raise FileNotFoundError(
+        f"Trained PINN model not found at: {MODEL_PATH}"
+    )
+
+pinn_model = PINN(
+    lb=[0, 0, 0, 0],
+    ub=[1, 1, 1, 1],
+    hidden=64,
+    layers=4
+)
+
+pinn_model.load_state_dict(
+    torch.load(
+        MODEL_PATH,
+        map_location=device,
+        weights_only=True
+    )
+)
+
+pinn_model.to(device)
+pinn_model.eval()
+
+
+# -----------------------------------
 # Request models
+# -----------------------------------
+
 class PredictionRequest(BaseModel):
     points: list[list[float]]
 
@@ -41,21 +96,28 @@ class LossInput(BaseModel):
 class TrainingRunRequest(BaseModel):
     run_name: Optional[str] = None
     status: str = "completed"
-    parameters: list[ParameterInput] = []
-    losses: list[LossInput] = []
+    parameters: list[ParameterInput] = Field(default_factory=list)
+    losses: list[LossInput] = Field(default_factory=list)
 
 
+# -----------------------------------
 # Health check endpoint
+# -----------------------------------
+
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
 
 
-# Prediction endpoint
+# -----------------------------------
+# Real PINN temperature prediction
+# -----------------------------------
+
 @app.post("/predict")
 def predict(request: PredictionRequest):
 
-    temperatures = []
+    if not request.points:
+        return {"temperatures": []}
 
     for point in request.points:
 
@@ -65,16 +127,43 @@ def predict(request: PredictionRequest):
                 detail="Each point must contain x, y, z and t"
             )
 
-        x, y, z, t = point
+        if not all(math.isfinite(value) for value in point):
+            raise HTTPException(
+                status_code=400,
+                detail="All input values must be finite numbers"
+            )
 
-        temperature = 100 + 2 * x + 3 * y + 4 * z + 0.5 * t
+        if any(value < 0 or value > 1 for value in point):
+            raise HTTPException(
+                status_code=400,
+                detail="All inputs x, y, z and t must be between 0 and 1"
+            )
 
-        temperatures.append(temperature)
+    # Convert input points into a PyTorch tensor
+    inputs = torch.tensor(
+        request.points,
+        dtype=torch.float32,
+        device=device
+    )
+
+    x = inputs[:, 0:1]
+    y = inputs[:, 1:2]
+    z = inputs[:, 2:3]
+    t = inputs[:, 3:4]
+
+    # Predict temperatures using the trained PINN
+    with torch.no_grad():
+        predictions = pinn_model(x, y, z, t)
+
+    temperatures = predictions.squeeze(1).cpu().tolist()
 
     return {"temperatures": temperatures}
 
 
+# -----------------------------------
 # Save a training run
+# -----------------------------------
+
 @app.post("/runs")
 def save_training_run(request: TrainingRunRequest):
 
@@ -128,7 +217,10 @@ def save_training_run(request: TrainingRunRequest):
         db.close()
 
 
+# -----------------------------------
 # List all training runs
+# -----------------------------------
+
 @app.get("/runs")
 def list_training_runs():
 
@@ -154,6 +246,7 @@ def list_training_runs():
                 "run_name": run.run_name,
                 "status": run.status,
                 "created_at": run.created_at,
+
                 "parameters": [
                     {
                         "x": p.x,
@@ -163,6 +256,7 @@ def list_training_runs():
                     }
                     for p in parameters
                 ],
+
                 "losses": [
                     {
                         "loss_name": loss.loss_name,
