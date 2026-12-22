@@ -3,10 +3,8 @@ import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { fetchTemperatures } from './api';
-import bladeMeshData from './assets/blade_mesh.json';
 import './App.css';
 
-// Helper to apply a temperature array onto the mesh's vertex color buffer
 function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
   const pos = geom.attributes.position;
   let colorAttr = geom.attributes.color;
@@ -24,11 +22,11 @@ function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
   const hot = new THREE.Color('#ef4444');
   const tmpColor = new THREE.Color();
 
-  const range = maxTemp - minTemp || 1;
+  const range = maxTemp - minTemp;
 
   for (let i = 0; i < pos.count; i++) {
     const temp = temperatures[i] ?? minTemp;
-    const t = THREE.MathUtils.clamp((temp - minTemp) / range, 0, 1);
+    const t = range > 1e-6 ? THREE.MathUtils.clamp((temp - minTemp) / range, 0, 1) : 0;
 
     if (t < 0.33) {
       tmpColor.lerpColors(cold, coolMid, t / 0.33);
@@ -46,7 +44,18 @@ function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
   colorAttr.needsUpdate = true;
 }
 
-function TurbineBladeMesh({
+function getMinMax(values) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return { min, max };
+}
+
+function SculptedTurbineBlade({
   time,
   retryCount,
   onLoadingChange,
@@ -54,49 +63,71 @@ function TurbineBladeMesh({
   onRangeChange,
 }) {
   const meshRef = useRef();
-  const baseRangeRef = useRef(null);
 
-  // 1. Build BufferGeometry from Kaveri's blade_mesh.json + precompute [0, 1] normalized points
-  const { bladeGeometry, normalizedBasePoints } = useMemo(() => {
-    const geom = new THREE.BufferGeometry();
+  const { bladeGeometry, normalizedBasePoints, dummyTemps } = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.45);
+    shape.bezierCurveTo(0.22, -0.45, 0.26, 0.1, 0.04, 0.55);
+    shape.quadraticCurveTo(0, 0.62, -0.04, 0.55);
+    shape.bezierCurveTo(-0.14, 0.15, -0.18, -0.45, 0, -0.45);
 
-    const rawVertices = bladeMeshData.vertices;
-    const flatPositions = new Float32Array(rawVertices.flat());
-    geom.setAttribute('position', new THREE.BufferAttribute(flatPositions, 3));
+    const geom = new THREE.ExtrudeGeometry(shape, {
+      depth: 3.0,
+      bevelEnabled: true,
+      bevelSegments: 8,
+      steps: 36,
+      bevelSize: 0.03,
+      bevelThickness: 0.04,
+    });
 
-    const flatIndices = bladeMeshData.faces.flat();
-    geom.setIndex(flatIndices);
-
-    // Compute [0, 1] normalized coordinates from original JSON vertices for /predict
-    const xs = rawVertices.map((v) => v[0]);
-    const ys = rawVertices.map((v) => v[1]);
-    const zs = rawVertices.map((v) => v[2]);
-
-    const minX = Math.min(...xs), maxX = Math.max(...xs);
-    const minY = Math.min(...ys), maxY = Math.max(...ys);
-    const minZ = Math.min(...zs), maxZ = Math.max(...zs);
-
-    const norm = (val, min, max) =>
-      max === min ? 0 : THREE.MathUtils.clamp((val - min) / (max - min), 0, 1);
-
-    const normPoints = rawVertices.map(([x, y, z]) => [
-      norm(x, minX, maxX),
-      norm(y, minY, maxY),
-      norm(z, minZ, maxZ),
-    ]);
-
-    // Center visually in the 3D scene without changing the normalized API coordinates
     geom.center();
+
+    const pos = geom.attributes.position;
+    const fallback = new Float32Array(pos.count);
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+
+      const spanNorm = THREE.MathUtils.clamp((z + 1.54) / 3.08, 0, 1);
+      const angle = spanNorm * 0.55;
+      const taper = 1 - spanNorm * 0.28;
+
+      const nx = (x * Math.cos(angle) - y * Math.sin(angle)) * taper;
+      const ny = (x * Math.sin(angle) + y * Math.cos(angle)) * taper;
+
+      pos.setXYZ(i, nx, ny, z);
+
+      const leadingEdgeNorm = THREE.MathUtils.clamp((y + 0.45) / 1.07, 0, 1);
+      fallback[i] = 300 + 900 * (0.65 * spanNorm + 0.35 * leadingEdgeNorm);
+    }
+
+    geom.computeBoundingBox();
+    const { min, max } = geom.boundingBox;
+    const sizeX = max.x - min.x || 1;
+    const sizeY = max.y - min.y || 1;
+    const sizeZ = max.z - min.z || 1;
+
+    const normPoints = [];
+    for (let i = 0; i < pos.count; i++) {
+      normPoints.push([
+        THREE.MathUtils.clamp((pos.getX(i) - min.x) / sizeX, 0, 1),
+        THREE.MathUtils.clamp((pos.getY(i) - min.y) / sizeY, 0, 1),
+        THREE.MathUtils.clamp((pos.getZ(i) - min.z) / sizeZ, 0, 1),
+      ]);
+    }
+
+    applyThermalColors(geom, fallback, 300, 1200);
     geom.computeVertexNormals();
 
-    // Initial dummy fallback gradient along Z (span)
-    const dummyTemps = rawVertices.map(([, , z]) => 300 + 900 * norm(z, minZ, maxZ));
-    applyThermalColors(geom, dummyTemps, 300, 1200);
-
-    return { bladeGeometry: geom, normalizedBasePoints: normPoints };
+    return {
+      bladeGeometry: geom,
+      normalizedBasePoints: normPoints,
+      dummyTemps: fallback,
+    };
   }, []);
 
-  // 2. Fetch live temperatures whenever time (t) or retryCount changes
   useEffect(() => {
     let isCancelled = false;
 
@@ -114,19 +145,14 @@ function TurbineBladeMesh({
           return;
         }
 
-        const minT = Math.min(...temperatures);
-        const maxT = Math.max(...temperatures);
-
-        if (!baseRangeRef.current) {
-          baseRangeRef.current = { min: minT, max: maxT };
-        }
-
-        const { min: scaleMin, max: scaleMax } = baseRangeRef.current;
-        applyThermalColors(bladeGeometry, temperatures, scaleMin, scaleMax);
+        const { min: minT, max: maxT } = getMinMax(temperatures);
+        applyThermalColors(bladeGeometry, temperatures, minT, maxT);
         onRangeChange({ min: minT, max: maxT });
       } catch (err) {
         if (!isCancelled) {
           console.error('Failed to fetch /predict:', err);
+          applyThermalColors(bladeGeometry, dummyTemps, 300, 1200);
+          onRangeChange({ min: 300, max: 1200 });
           onErrorChange(err.message || 'API Offline (Dummy Fallback)');
         }
       } finally {
@@ -142,9 +168,17 @@ function TurbineBladeMesh({
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [bladeGeometry, normalizedBasePoints, time, retryCount, onLoadingChange, onErrorChange, onRangeChange]);
+  }, [
+    bladeGeometry,
+    normalizedBasePoints,
+    dummyTemps,
+    time,
+    retryCount,
+    onLoadingChange,
+    onErrorChange,
+    onRangeChange,
+  ]);
 
-  // Gentle studio float
   useFrame((state) => {
     if (meshRef.current) {
       meshRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.4) * 0.15;
@@ -207,13 +241,13 @@ export default function App() {
       )}
 
       <div className="canvas-wrapper">
-        <Canvas camera={{ position: [0, 0.9, 4.2], fov: 40 }}>
+        <Canvas camera={{ position: [0, 0.9, 4.8], fov: 40 }}>
           <ambientLight intensity={0.95} />
           <directionalLight position={[6, 10, 6]} intensity={1.4} color="#ffffff" />
           <directionalLight position={[-6, 4, -4]} intensity={0.7} color="#bae6fd" />
           <directionalLight position={[0, -5, 4]} intensity={0.4} color="#fed7aa" />
 
-          <TurbineBladeMesh
+          <SculptedTurbineBlade
             time={time}
             retryCount={retryCount}
             onLoadingChange={setLoading}
@@ -222,7 +256,7 @@ export default function App() {
           />
 
           <ContactShadows
-            position={[0, -1.65, 0]}
+            position={[0, -1.85, 0]}
             opacity={0.28}
             scale={8}
             blur={2.4}
@@ -232,8 +266,8 @@ export default function App() {
           <OrbitControls
             enableDamping
             dampingFactor={0.05}
-            minDistance={1.8}
-            maxDistance={8}
+            minDistance={2.2}
+            maxDistance={9}
           />
         </Canvas>
       </div>

@@ -85,3 +85,32 @@ Blockers / Notes:
 - **Completed:** Full end-to-end frontend integration with Kaveri's `blade_mesh.json` and live `/predict` endpoint.
 - **Next Steps:** Commit and push final updates to the `safura` branch on GitHub.
 -
+# AeroTwin Frontend
+
+Interactive 3D turbine blade thermal digital twin (`AeroTwin Studio`) built with React, Vite, and React Three Fiber.
+
+## Features (Week 2)
+- Custom sculpted, twisted, and tapered airfoil mesh built with Three.js `Shape` and `ExtrudeGeometry` plus interactive `OrbitControls`.
+- Post-twist bounding-box normalization mapping mesh vertices into `[0, 1]` and posting `[x, y, z, t]` batches to `POST /predict` via `src/api.js` (`fetchTemperatures`).
+- Debounced simulation time slider (`t` from `0.00` to `1.00 s`, step `0.05`, `150 ms` debounce).
+- Dynamic 4-stop thermal vertex heatmap (`#2563eb` -> `#06b6d4` -> `#facc15` -> `#ef4444`) scaled per time step with a live Kelvin legend (`min`, `mid`, `max`).
+- 60-second request timeout for Render cold starts, manual `Retry` banner, and dummy thermal field fallback on error.
+
+## Environment Setup
+Create `frontend/.env`:
+
+```env
+VITE_API_URL=https://aerotwin-km9h.onrender.com
+```
+
+## API Contract
+- **Endpoint:** `POST ${VITE_API_URL}/predict`
+- **Request:** `{ "points": [[x, y, z, t], ...] }` (normalized to `[0, 1]`)
+- **Response:** `{ "temperatures": [number, ...] }`
+
+## Run Locally
+```bash
+cd frontend
+npm install
+npm run dev
+```

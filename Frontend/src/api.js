@@ -1,9 +1,10 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "https://aerotwin-km9h.onrender.com";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "https://aerotwin-km9h.onrender.com"
+).replace(/\/+$/, "");
 
 export async function fetchTemperatures(points) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  const timeoutId = setTimeout(() => controller.abort(), 90000);
 
   try {
     const response = await fetch(`${API_BASE_URL}/predict`, {
