@@ -38,5 +38,4 @@ plt.savefig("Docs/ganeswara docs/comparison_plot.png",
             dpi=300)
 
 plt.show()
-
 print("Comparison plot saved successfully!")

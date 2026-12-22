@@ -1,3 +1,4 @@
+<<<<<< safura
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -65,6 +66,19 @@ function SculptedTurbineBlade({
   const meshRef = useRef();
 
   const { bladeGeometry, normalizedBasePoints, dummyTemps } = useMemo(() => {
+=======
+import React, { useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { OrbitControls, ContactShadows } from '@react-three/drei';
+import './App.css';
+
+function SculptedTurbineBlade() {
+  const meshRef = useRef();
+
+  // Build an actual curved, twisted airfoil blade geometry
+  const bladeGeometry = useMemo(() => {
+ main
     const shape = new THREE.Shape();
     shape.moveTo(0, -0.45);
     shape.bezierCurveTo(0.22, -0.45, 0.26, 0.1, 0.04, 0.55);
@@ -82,22 +96,34 @@ function SculptedTurbineBlade({
 
     geom.center();
 
+ safura
     const pos = geom.attributes.position;
     const fallback = new Float32Array(pos.count);
 
+=======
+    // Apply aerodynamic twist and subtle taper along the blade span
+    const pos = geom.attributes.position;
+ main
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
 
+ safura
       const spanNorm = THREE.MathUtils.clamp((z + 1.54) / 3.08, 0, 1);
       const angle = spanNorm * 0.55;
       const taper = 1 - spanNorm * 0.28;
+=======
+      const t = (z + 1.5) / 3.0; // 0 at root, 1 at tip
+      const angle = t * 0.55; // graceful aerodynamic twist
+      const taper = 1 - t * 0.28; // slight taper toward tip
+ main
 
       const nx = (x * Math.cos(angle) - y * Math.sin(angle)) * taper;
       const ny = (x * Math.sin(angle) + y * Math.cos(angle)) * taper;
 
       pos.setXYZ(i, nx, ny, z);
+ safura
 
       const leadingEdgeNorm = THREE.MathUtils.clamp((y + 0.45) / 1.07, 0, 1);
       fallback[i] = 300 + 900 * (0.65 * spanNorm + 0.35 * leadingEdgeNorm);
@@ -179,6 +205,15 @@ function SculptedTurbineBlade({
     onRangeChange,
   ]);
 
+=======
+    }
+
+    geom.computeVertexNormals();
+    return geom;
+  }, []);
+
+  // Gentle studio float
+ main
   useFrame((state) => {
     if (meshRef.current) {
       meshRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.4) * 0.15;
@@ -189,11 +224,19 @@ function SculptedTurbineBlade({
     <group ref={meshRef} rotation={[Math.PI / 2 - 0.18, 0.2, 0.35]}>
       <mesh geometry={bladeGeometry} castShadow receiveShadow>
         <meshPhysicalMaterial
+ safura
           vertexColors
           metalness={0.18}
           roughness={0.28}
           clearcoat={0.6}
           clearcoatRoughness={0.2}
+=======
+          color="#cbd5e1"
+          metalness={0.35}
+          roughness={0.22}
+          clearcoat={0.8}
+          clearcoatRoughness={0.15}
+ main
         />
       </mesh>
     </group>
@@ -201,6 +244,7 @@ function SculptedTurbineBlade({
 }
 
 export default function App() {
+ safura
   const [time, setTime] = useState(0.0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -254,6 +298,31 @@ export default function App() {
             onErrorChange={setError}
             onRangeChange={setTempRange}
           />
+=======
+  return (
+    <div className="app-container">
+      {/* Editorial Minimal Header */}
+      <header className="top-bar">
+        <div className="title-stack">
+          <span className="eyebrow">Thermal Digital Twin • Week 01</span>
+          <h1 className="main-title">AeroTwin Studio</h1>
+        </div>
+        <div className="badge-pill">
+          <span className="pulse-dot" />
+          <span>Turbine Airfoil Mesh</span>
+        </div>
+      </header>
+
+      {/* Sunlit Studio 3D Canvas */}
+      <div className="canvas-wrapper">
+        <Canvas camera={{ position: [0, 0.9, 4.8], fov: 40 }}>
+          <ambientLight intensity={0.9} />
+          <directionalLight position={[6, 10, 6]} intensity={1.6} color="#ffffff" />
+          <directionalLight position={[-6, 4, -4]} intensity={0.8} color="#bae6fd" />
+          <directionalLight position={[0, -5, 4]} intensity={0.4} color="#fed7aa" />
+
+          <SculptedTurbineBlade />
+ main
 
           <ContactShadows
             position={[0, -1.85, 0]}
@@ -272,6 +341,7 @@ export default function App() {
         </Canvas>
       </div>
 
+ safura
       <div className="bottom-dock">
         <div className="time-control-pill">
           <div className="time-header">
@@ -292,6 +362,11 @@ export default function App() {
           />
           <span className="hint-text">Drag to orbit • Scroll to zoom</span>
         </div>
+=======
+      {/* Bottom Floating Dock */}
+      <div className="bottom-dock">
+        <span className="hint-text">Drag to orbit &nbsp;•&nbsp; Scroll to zoom</span>
+ main
 
         <div className="legend-pill">
           <div className="legend-top">
@@ -300,9 +375,15 @@ export default function App() {
           </div>
           <div className="legend-bar" />
           <div className="legend-scale">
+ safura
             <span>{tempRange.min.toFixed(1)} K</span>
             <span>{((tempRange.min + tempRange.max) / 2).toFixed(1)} K</span>
             <span>{tempRange.max.toFixed(1)} K</span>
+=======
+            <span>300 K</span>
+            <span>750 K</span>
+            <span>1200 K</span>
+ main
           </div>
         </div>
       </div>
