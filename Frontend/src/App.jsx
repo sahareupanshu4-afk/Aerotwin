@@ -1,9 +1,9 @@
-<<<<<< safura
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { fetchTemperatures } from './api';
+import TempOverTimeChart from './TempOverTimeChart';
 import './App.css';
 
 function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
@@ -56,6 +56,17 @@ function getMinMax(values) {
   return { min, max };
 }
 
+function buildFallbackTemps(basePoints, vertexMap, tNorm) {
+  const out = new Float32Array(vertexMap.length);
+  for (let i = 0; i < vertexMap.length; i++) {
+    const [nx, ny, nz] = basePoints[vertexMap[i]];
+    const spatial = 0.65 * nz + 0.35 * ny;
+    const wave = 0.25 * Math.sin(tNorm * Math.PI + nx * 1.4);
+    out[i] = 300 + 900 * THREE.MathUtils.clamp(spatial * (0.45 + 0.55 * tNorm) + wave, 0, 1);
+  }
+  return out;
+}
+
 function SculptedTurbineBlade({
   time,
   retryCount,
@@ -64,21 +75,21 @@ function SculptedTurbineBlade({
   onRangeChange,
 }) {
   const meshRef = useRef();
+  const cacheRef = useRef(new Map());
+  const globalRangeRef = useRef({ min: Infinity, max: -Infinity });
 
-  const { bladeGeometry, normalizedBasePoints, dummyTemps } = useMemo(() => {
-=======
-import React, { useMemo, useRef } from 'react';
-import * as THREE from 'three';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, ContactShadows } from '@react-three/drei';
-import './App.css';
+  useEffect(() => {
+    if (retryCount > 0) {
+      cacheRef.current.clear();
+      globalRangeRef.current = { min: Infinity, max: -Infinity };
+    }
+  }, [retryCount]);
 
-function SculptedTurbineBlade() {
-  const meshRef = useRef();
-
-  // Build an actual curved, twisted airfoil blade geometry
-  const bladeGeometry = useMemo(() => {
- main
+  const {
+    bladeGeometry,
+    uniqueBasePoints,
+    vertexToUniqueIndex,
+  } = useMemo(() => {
     const shape = new THREE.Shape();
     shape.moveTo(0, -0.45);
     shape.bezierCurveTo(0.22, -0.45, 0.26, 0.1, 0.04, 0.55);
@@ -96,37 +107,21 @@ function SculptedTurbineBlade() {
 
     geom.center();
 
- safura
     const pos = geom.attributes.position;
-    const fallback = new Float32Array(pos.count);
 
-=======
-    // Apply aerodynamic twist and subtle taper along the blade span
-    const pos = geom.attributes.position;
- main
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
 
- safura
       const spanNorm = THREE.MathUtils.clamp((z + 1.54) / 3.08, 0, 1);
       const angle = spanNorm * 0.55;
       const taper = 1 - spanNorm * 0.28;
-=======
-      const t = (z + 1.5) / 3.0; // 0 at root, 1 at tip
-      const angle = t * 0.55; // graceful aerodynamic twist
-      const taper = 1 - t * 0.28; // slight taper toward tip
- main
 
       const nx = (x * Math.cos(angle) - y * Math.sin(angle)) * taper;
       const ny = (x * Math.sin(angle) + y * Math.cos(angle)) * taper;
 
       pos.setXYZ(i, nx, ny, z);
- safura
-
-      const leadingEdgeNorm = THREE.MathUtils.clamp((y + 0.45) / 1.07, 0, 1);
-      fallback[i] = 300 + 900 * (0.65 * spanNorm + 0.35 * leadingEdgeNorm);
     }
 
     geom.computeBoundingBox();
@@ -135,50 +130,88 @@ function SculptedTurbineBlade() {
     const sizeY = max.y - min.y || 1;
     const sizeZ = max.z - min.z || 1;
 
-    const normPoints = [];
+    const uniquePoints = [];
+    const pointIndexByKey = new Map();
+    const indexMap = new Int32Array(pos.count);
+
     for (let i = 0; i < pos.count; i++) {
-      normPoints.push([
-        THREE.MathUtils.clamp((pos.getX(i) - min.x) / sizeX, 0, 1),
-        THREE.MathUtils.clamp((pos.getY(i) - min.y) / sizeY, 0, 1),
-        THREE.MathUtils.clamp((pos.getZ(i) - min.z) / sizeZ, 0, 1),
-      ]);
+      const nx = THREE.MathUtils.clamp((pos.getX(i) - min.x) / sizeX, 0, 1);
+      const ny = THREE.MathUtils.clamp((pos.getY(i) - min.y) / sizeY, 0, 1);
+      const nz = THREE.MathUtils.clamp((pos.getZ(i) - min.z) / sizeZ, 0, 1);
+      const key = `${nx.toFixed(3)},${ny.toFixed(3)},${nz.toFixed(3)}`;
+
+      let uniqueIdx = pointIndexByKey.get(key);
+      if (uniqueIdx === undefined) {
+        uniqueIdx = uniquePoints.length;
+        pointIndexByKey.set(key, uniqueIdx);
+        uniquePoints.push([nx, ny, nz]);
+      }
+      indexMap[i] = uniqueIdx;
     }
 
-    applyThermalColors(geom, fallback, 300, 1200);
+    const initialTemps = buildFallbackTemps(uniquePoints, indexMap, 0);
+    applyThermalColors(geom, initialTemps, 300, 1200);
     geom.computeVertexNormals();
 
     return {
       bladeGeometry: geom,
-      normalizedBasePoints: normPoints,
-      dummyTemps: fallback,
+      uniqueBasePoints: uniquePoints,
+      vertexToUniqueIndex: indexMap,
     };
   }, []);
-
   useEffect(() => {
     let isCancelled = false;
 
     async function loadLivePredictions() {
-      const tNorm = THREE.MathUtils.clamp(time, 0, 1);
-      const points = normalizedBasePoints.map(([nx, ny, nz]) => [nx, ny, nz, tNorm]);
+      const tNorm = THREE.MathUtils.clamp(Number(time.toFixed(2)), 0, 1);
+      const cached = cacheRef.current.get(tNorm);
+
+      if (cached) {
+        const scaleMin = Math.min(globalRangeRef.current.min, cached.minT);
+        const scaleMax = Math.max(globalRangeRef.current.max, cached.maxT);
+        applyThermalColors(bladeGeometry, cached.vertexTemps, scaleMin, scaleMax);
+        onRangeChange({ min: cached.minT, max: cached.maxT });
+        onErrorChange(null);
+        onLoadingChange(false);
+        return;
+      }
+
+      const points = uniqueBasePoints.map(([nx, ny, nz]) => [nx, ny, nz, tNorm]);
 
       try {
         onLoadingChange(true);
         onErrorChange(null);
 
-        const temperatures = await fetchTemperatures(points);
+        const uniqueTemps = await fetchTemperatures(points);
 
-        if (isCancelled || !Array.isArray(temperatures) || temperatures.length === 0) {
+        if (isCancelled || !Array.isArray(uniqueTemps) || uniqueTemps.length === 0) {
           return;
         }
 
-        const { min: minT, max: maxT } = getMinMax(temperatures);
-        applyThermalColors(bladeGeometry, temperatures, minT, maxT);
+        const vertexTemps = new Float32Array(vertexToUniqueIndex.length);
+        for (let i = 0; i < vertexToUniqueIndex.length; i++) {
+          vertexTemps[i] = uniqueTemps[vertexToUniqueIndex[i]] ?? uniqueTemps[0];
+        }
+
+        const { min: minT, max: maxT } = getMinMax(vertexTemps);
+        if (minT < globalRangeRef.current.min) globalRangeRef.current.min = minT;
+        if (maxT > globalRangeRef.current.max) globalRangeRef.current.max = maxT;
+
+        cacheRef.current.set(tNorm, { vertexTemps, minT, maxT });
+        applyThermalColors(
+          bladeGeometry,
+          vertexTemps,
+          globalRangeRef.current.min,
+          globalRangeRef.current.max
+        );
         onRangeChange({ min: minT, max: maxT });
       } catch (err) {
         if (!isCancelled) {
           console.error('Failed to fetch /predict:', err);
-          applyThermalColors(bladeGeometry, dummyTemps, 300, 1200);
-          onRangeChange({ min: 300, max: 1200 });
+          const fallback = buildFallbackTemps(uniqueBasePoints, vertexToUniqueIndex, tNorm);
+          const { min: minT, max: maxT } = getMinMax(fallback);
+          applyThermalColors(bladeGeometry, fallback, 300, 1200);
+          onRangeChange({ min: minT, max: maxT });
           onErrorChange(err.message || 'API Offline (Dummy Fallback)');
         }
       } finally {
@@ -188,7 +221,7 @@ function SculptedTurbineBlade() {
       }
     }
 
-    const timer = setTimeout(loadLivePredictions, 150);
+    const timer = setTimeout(loadLivePredictions, 250);
 
     return () => {
       isCancelled = true;
@@ -196,8 +229,8 @@ function SculptedTurbineBlade() {
     };
   }, [
     bladeGeometry,
-    normalizedBasePoints,
-    dummyTemps,
+    uniqueBasePoints,
+    vertexToUniqueIndex,
     time,
     retryCount,
     onLoadingChange,
@@ -205,15 +238,6 @@ function SculptedTurbineBlade() {
     onRangeChange,
   ]);
 
-=======
-    }
-
-    geom.computeVertexNormals();
-    return geom;
-  }, []);
-
-  // Gentle studio float
- main
   useFrame((state) => {
     if (meshRef.current) {
       meshRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.4) * 0.15;
@@ -224,19 +248,11 @@ function SculptedTurbineBlade() {
     <group ref={meshRef} rotation={[Math.PI / 2 - 0.18, 0.2, 0.35]}>
       <mesh geometry={bladeGeometry} castShadow receiveShadow>
         <meshPhysicalMaterial
- safura
           vertexColors
           metalness={0.18}
           roughness={0.28}
           clearcoat={0.6}
           clearcoatRoughness={0.2}
-=======
-          color="#cbd5e1"
-          metalness={0.35}
-          roughness={0.22}
-          clearcoat={0.8}
-          clearcoatRoughness={0.15}
- main
         />
       </mesh>
     </group>
@@ -244,12 +260,23 @@ function SculptedTurbineBlade() {
 }
 
 export default function App() {
- safura
   const [time, setTime] = useState(0.0);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
   const [tempRange, setTempRange] = useState({ min: 300, max: 1200 });
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const interval = setInterval(() => {
+      setTime((prev) => {
+        const next = Number((prev + 0.05).toFixed(2));
+        return next > 1 ? 0 : next;
+      });
+    }, 550);
+    return () => clearInterval(interval);
+  }, [isPlaying]);
 
   const statusText = loading
     ? `Fetching PINN (t = ${time.toFixed(2)}s)...`
@@ -261,7 +288,7 @@ export default function App() {
     <div className="app-container">
       <header className="top-bar">
         <div className="title-stack">
-          <span className="eyebrow">Thermal Digital Twin • Week 02</span>
+          <span className="eyebrow">Thermal Digital Twin • Week 03</span>
           <h1 className="main-title">AeroTwin Studio</h1>
         </div>
 
@@ -298,31 +325,6 @@ export default function App() {
             onErrorChange={setError}
             onRangeChange={setTempRange}
           />
-=======
-  return (
-    <div className="app-container">
-      {/* Editorial Minimal Header */}
-      <header className="top-bar">
-        <div className="title-stack">
-          <span className="eyebrow">Thermal Digital Twin • Week 01</span>
-          <h1 className="main-title">AeroTwin Studio</h1>
-        </div>
-        <div className="badge-pill">
-          <span className="pulse-dot" />
-          <span>Turbine Airfoil Mesh</span>
-        </div>
-      </header>
-
-      {/* Sunlit Studio 3D Canvas */}
-      <div className="canvas-wrapper">
-        <Canvas camera={{ position: [0, 0.9, 4.8], fov: 40 }}>
-          <ambientLight intensity={0.9} />
-          <directionalLight position={[6, 10, 6]} intensity={1.6} color="#ffffff" />
-          <directionalLight position={[-6, 4, -4]} intensity={0.8} color="#bae6fd" />
-          <directionalLight position={[0, -5, 4]} intensity={0.4} color="#fed7aa" />
-
-          <SculptedTurbineBlade />
- main
 
           <ContactShadows
             position={[0, -1.85, 0]}
@@ -341,14 +343,22 @@ export default function App() {
         </Canvas>
       </div>
 
- safura
       <div className="bottom-dock">
         <div className="time-control-pill">
           <div className="time-header">
             <label htmlFor="time-slider" className="time-label">
               Simulation Time (t)
             </label>
-            <span className="time-value">{time.toFixed(2)} s</span>
+            <div className="time-actions">
+              <button
+                type="button"
+                className="play-btn"
+                onClick={() => setIsPlaying((p) => !p)}
+              >
+                {isPlaying ? 'Pause' : 'Play'}
+              </button>
+              <span className="time-value">{time.toFixed(2)} s</span>
+            </div>
           </div>
           <input
             id="time-slider"
@@ -357,16 +367,21 @@ export default function App() {
             max="1"
             step="0.05"
             value={time}
-            onChange={(e) => setTime(parseFloat(e.target.value))}
+            onChange={(e) => {
+              setIsPlaying(false);
+              setTime(parseFloat(e.target.value));
+            }}
             className="time-slider"
           />
+          <div className="legend-scale">
+            <span>0.00 s</span>
+            <span>0.50 s</span>
+            <span>1.00 s</span>
+          </div>
           <span className="hint-text">Drag to orbit • Scroll to zoom</span>
         </div>
-=======
-      {/* Bottom Floating Dock */}
-      <div className="bottom-dock">
-        <span className="hint-text">Drag to orbit &nbsp;•&nbsp; Scroll to zoom</span>
- main
+
+        <TempOverTimeChart time={time} retryCount={retryCount} />
 
         <div className="legend-pill">
           <div className="legend-top">
@@ -375,15 +390,9 @@ export default function App() {
           </div>
           <div className="legend-bar" />
           <div className="legend-scale">
- safura
             <span>{tempRange.min.toFixed(1)} K</span>
             <span>{((tempRange.min + tempRange.max) / 2).toFixed(1)} K</span>
             <span>{tempRange.max.toFixed(1)} K</span>
-=======
-            <span>300 K</span>
-            <span>750 K</span>
-            <span>1200 K</span>
- main
           </div>
         </div>
       </div>
