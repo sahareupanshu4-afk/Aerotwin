@@ -1,0 +1,6 @@
+Readings: 1000
+Estimated alpha: 0.997300
+Estimated amplitude: 99.864751
+MAE: 0.395369
+RMSE: 0.493884
+Residual standard deviation: 0.494054
