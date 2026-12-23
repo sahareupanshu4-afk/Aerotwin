@@ -57,6 +57,7 @@ Open the local URL shown in the terminal (default: `http://localhost:5173`) in y
 - **3D Turbine Blade Viewport:** Interactive Three.js canvas rendering the placeholder turbine blade mesh.
 - **Camera & Lighting:** Ambient and directional lighting with `OrbitControls` (drag to rotate, scroll to zoom).
 - **Thermal Color Legend:** Blue-to-red temperature scale indicator.
+ safura
 
 
 Week 2, Day 3 — December 19, 2026
@@ -114,3 +115,5 @@ cd frontend
 npm install
 npm run dev
 ```
+-
+ main
