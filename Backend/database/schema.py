@@ -32,3 +32,11 @@ class Loss(Base):
     run_id = Column(Integer, ForeignKey("runs.id"), nullable=False)
     loss_name = Column(String, nullable=False)
     loss_value = Column(Float, nullable=False)
+class InverseResult(Base):
+    __tablename__ = "inverse_results"
+
+    id = Column(Integer, primary_key=True, index=True)
+    run_name = Column(String, nullable=True)
+    estimated_alpha = Column(Float, nullable=False)
+    loss = Column(Float, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
