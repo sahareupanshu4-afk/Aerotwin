@@ -4,7 +4,7 @@ const API_BASE_URL = (
 
 export async function fetchTemperatures(points) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 90000);
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
 
   try {
     const response = await fetch(`${API_BASE_URL}/predict`, {
