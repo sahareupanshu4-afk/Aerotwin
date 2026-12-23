@@ -14,7 +14,7 @@ UB = [1, 1, 1, 1]
 
 # Project root and output folder
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT_DIR = ROOT / "docs" / "ganeswara"
+OUTPUT_DIR = ROOT / "Docs" / "ganeswara"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Load the trained model

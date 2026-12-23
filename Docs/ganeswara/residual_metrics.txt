@@ -1,0 +1,9 @@
+Trained PINN Physics Residual
+=============================
+Alpha: 0.1
+Grid: 51 x 51
+Method: PyTorch automatic differentiation
+Model: Pinn/pinn.pt
+Mean Absolute Residual: 0.00266989
+Maximum Absolute Residual: 0.01481298
+RMS Residual: 0.00338862
