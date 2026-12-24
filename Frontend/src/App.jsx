@@ -381,7 +381,14 @@ export default function App() {
           <span className="hint-text">Drag to orbit • Scroll to zoom</span>
         </div>
 
-        <TempOverTimeChart time={time} retryCount={retryCount} />
+        <TempOverTimeChart
+          time={time}
+          retryCount={retryCount}
+          onSelectTime={(nextT) => {
+            setIsPlaying(false);
+            setTime(nextT);
+          }}
+        />
 
         <div className="legend-pill">
           <div className="legend-top">

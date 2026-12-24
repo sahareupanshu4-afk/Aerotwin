@@ -153,6 +153,7 @@ body,
   font-variant-numeric: tabular-nums;
   color: #475569;
 }
+
 /* Loading & Error States */
 .badge-pill.badge-loading .pulse-dot {
   background-color: #f59e0b;
@@ -241,7 +242,9 @@ body,
   accent-color: #2563eb;
   cursor: pointer;
 }
+
 .chart-pill {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;

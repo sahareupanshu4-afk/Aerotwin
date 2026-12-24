@@ -1,35 +1,25 @@
-import React, { useEffect, useState } from 'react';
-import { fetchTemperatures } from './api';
+import React, { useEffect, useMemo, useState } from "react";
+import Plot from "react-plotly.js";
+import { buildDummyTimeseries, fetchTimeseries } from "./api";
 
-const PROBE_POINT = new Array(0.5, 0.5, 0.5);
-const TIME_STEPS = Array.from({ length: 21 }, (_, i) => Number((i * 0.05).toFixed(2)));
+const PROBE_POINT = { x: 0.5, y: 0.5, z: 0.5 };
 
-function buildFallbackSeries(steps) {
-  return steps.map((tNorm) => {
-    const spatial = 0.65 * PROBE_POINT.at(2) + 0.35 * PROBE_POINT.at(1);
-    const wave = 0.25 * Math.sin(tNorm * Math.PI + PROBE_POINT.at(0) * 1.4);
-    const clamped = Math.min(1, Math.max(0, spatial * (0.45 + 0.55 * tNorm) + wave));
-    return 300 + 900 * clamped;
-  });
-}
-
-export default function TempOverTimeChart({ time, retryCount }) {
-  const [temps, setTemps] = useState(() => buildFallbackSeries(TIME_STEPS));
+export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
+  const [series, setSeries] = useState(() =>
+    buildDummyTimeseries(PROBE_POINT.x, PROBE_POINT.y, PROBE_POINT.z)
+  );
 
   useEffect(() => {
     let isCancelled = false;
 
     async function loadProbeSeries() {
-      const points = TIME_STEPS.map((t) => PROBE_POINT.concat(t));
-      try {
-        const result = await fetchTemperatures(points);
-        if (!isCancelled && Array.isArray(result) && result.length === TIME_STEPS.length) {
-          setTemps(result);
-        }
-      } catch {
-        if (!isCancelled) {
-          setTemps(buildFallbackSeries(TIME_STEPS));
-        }
+      const result = await fetchTimeseries(
+        PROBE_POINT.x,
+        PROBE_POINT.y,
+        PROBE_POINT.z
+      );
+      if (!isCancelled) {
+        setSeries(result);
       }
     }
 
@@ -39,56 +29,99 @@ export default function TempOverTimeChart({ time, retryCount }) {
     };
   }, [retryCount]);
 
-  const width = 240;
-  const height = 104;
-  const padL = 36;
-  const padR = 10;
-  const padT = 20;
-  const padB = 22;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-
-  const minY = Math.min(...temps);
-  const maxY = Math.max(...temps);
-  const spanY = maxY - minY > 1e-6 ? maxY - minY : 1;
-
-  const toX = (t) => padL + t * plotW;
-  const toY = (v) => padT + plotH - ((v - minY) / spanY) * plotH;
-
-  const linePoints = TIME_STEPS.map((t, i) => `${toX(t).toFixed(1)},${toY(temps.at(i)).toFixed(1)}`).join(' ');
-  const markerX = toX(Math.min(1, Math.max(0, time)));
+  const activeTemp = useMemo(() => {
+    if (!series.times.length) return null;
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < series.times.length; i++) {
+      const diff = Math.abs(series.times[i] - time);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return series.temperatures[bestIdx];
+  }, [series, time]);
 
   return (
     <div className="chart-pill">
-      <svg width={width} height={height} role="img" aria-label="Probe Temp vs Time">
-        <text x={width / 2} y={12} textAnchor="middle" fontSize="10" fontWeight="600" fill="#0f172a">
-          Probe Temp vs Time
-        </text>
-        <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="rgba(15,23,42,0.2)" />
-        <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="rgba(15,23,42,0.2)" />
-        <text x={padL - 4} y={padT + 4} textAnchor="end" fontSize="8.5" fill="#475569">
-          {maxY.toFixed(1)}
-        </text>
-        <text x={padL - 4} y={padT + plotH} textAnchor="end" fontSize="8.5" fill="#475569">
-          {minY.toFixed(1)}
-        </text>
-        <text x={padL} y={height - 6} textAnchor="start" fontSize="8.5" fill="#475569">
-          0.0s
-        </text>
-        <text x={padL + plotW} y={height - 6} textAnchor="end" fontSize="8.5" fill="#475569">
-          1.0s
-        </text>
-        <polyline fill="none" stroke="#0284c7" strokeWidth="2" points={linePoints} />
-        <line
-          x1={markerX}
-          y1={padT}
-          x2={markerX}
-          y2={padT + plotH}
-          stroke="#eab308"
-          strokeWidth="1.5"
-          strokeDasharray="3 2"
-        />
-      </svg>
+      <Plot
+        data={[
+          {
+            x: series.times,
+            y: series.temperatures,
+            type: "scatter",
+            mode: "lines+markers",
+            line: { color: "#0284c7", width: 2 },
+            marker: { size: 4, color: "#38bdf8" },
+            hovertemplate: "t = %{x:.2f} s<br>T = %{y:.1f} K<extra></extra>",
+          },
+          ...(activeTemp !== null
+            ? [
+                {
+                  x: [time],
+                  y: [activeTemp],
+                  type: "scatter",
+                  mode: "markers",
+                  marker: {
+                    size: 8,
+                    color: "#eab308",
+                    line: { color: "#0f172a", width: 1.5 },
+                  },
+                  hoverinfo: "skip",
+                },
+              ]
+            : []),
+        ]}
+        layout={{
+          width: 260,
+          height: 112,
+          margin: { l: 38, r: 10, t: 24, b: 24 },
+          paper_bgcolor: "transparent",
+          plot_bgcolor: "transparent",
+          showlegend: false,
+          title: {
+            text:
+              series.source === "live"
+                ? "Probe (0.5, 0.5, 0.5) • Live"
+                : "Probe (0.5, 0.5, 0.5) • Dummy",
+            font: { size: 10, color: "#e2e8f0" },
+            y: 0.94,
+          },
+          xaxis: {
+            range:[0, 1],
+            tickvals: [0, 0.5, 1],
+            ticktext: ["0.0s", "0.5s", "1.0s"],
+            tickfont: { size: 9, color: "#94a3b8" },
+            gridcolor: "rgba(148, 163, 184, 0.14)",
+            zeroline: false,
+          },
+          yaxis: {
+            tickfont: { size: 9, color: "#94a3b8" },
+            gridcolor: "rgba(148, 163, 184, 0.14)",
+            zeroline: false,
+          },
+          shapes: [
+            {
+              type: "line",
+              x0: time,
+              x1: time,
+              y0: 0,
+              y1: 1,
+              yref: "paper",
+              line: { color: "#eab308", width: 1.5, dash: "dot" },
+            },
+          ],
+        }}
+        config={{ displayModeBar: false, responsive: false }}
+        onClick={(ev) => {
+          const clickedT = ev?.points?.[0]?.x;
+          if (typeof clickedT === "number" && onSelectTime) {
+            const snapped = Math.round(clickedT * 20) / 20;
+            onSelectTime(Math.min(1, Math.max(0, Number(snapped.toFixed(2)))));
+          }
+        }}
+      />
     </div>
   );
 }
