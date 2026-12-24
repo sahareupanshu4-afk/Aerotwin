@@ -1,0 +1,7 @@
+CLASSICAL CURVE FITTING RESULTS
+========================================
+Total readings: 1000
+Estimated amplitude: 100.03856839
+Estimated alpha: 1.00073734
+MAE: 0.39095916
+RMSE: 0.49451273
