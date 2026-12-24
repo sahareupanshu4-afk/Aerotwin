@@ -24,6 +24,24 @@ All input values must be between 0 and 1.
 
 The API uses a trained PyTorch model with 4 hidden layers and 64 neurons per layer to generate temperature predictions.
 
+### GET /timeseries
+Returns temperature predictions over multiple time points at one fixed spatial location.
+
+It accepts:
+- `x`: X coordinate
+- `y`: Y coordinate
+- `z`: Z coordinate
+- `steps`: Number of time points (default: 21)
+
+The coordinates must be between 0 and 1. The time points are evenly distributed between 0 and 1.
+
+It returns:
+- Fixed spatial coordinates
+- List of time values
+- Corresponding predicted temperatures
+
+The temperatures are predicted using the trained PINN model.
+
 ### POST /runs
 Saves a training run in the SQLite database.
 
@@ -80,7 +98,7 @@ It allows users to view and test the available API endpoints.
 - Framework: PyTorch
 - Model file: `Pinn/pinn.pt`
 
-The trained model is loaded when the API starts and is used by the `/predict` endpoint.
+The trained model is loaded when the API starts and is used for temperature predictions.
 
 ## 5. Database Tables
 
@@ -103,17 +121,30 @@ The database tables are automatically created when the API starts.
 
 The `connection.py` file creates the SQLAlchemy database engine and session factory (`SessionLocal`).
 
-## 7. Endpoint Testing
+## 7. Sensor Data Format
+
+The sensor dataset is stored in `data/sensor_data.csv`.
+
+- Columns: `x, t, temperature`
+- Number of rows: 1,000
+- X range: 0 to 1
+- Time range: 0 to 1
+- True thermal diffusivity (alpha): 1.0
+- Peak temperature: 100
+- Noise standard deviation: 0.5
+
+## 8. Endpoint Testing
 
 The following endpoints were tested using FastAPI Swagger UI:
 
 - `GET /health` - Successfully checked API status.
 - `POST /predict` - Generated temperature predictions using the trained PINN model.
 - `POST /predict` - Correctly rejected invalid input values.
+- `GET /timeseries` - Successfully returned 21 time points and 21 corresponding temperature predictions (HTTP 200).
 - `POST /runs` - Saves training run information.
 - `GET /runs` - Retrieves saved training runs.
-- `POST /inverse-results` - Successfully saved estimated alpha and loss with HTTP 200.
+- `POST /inverse-results` - Successfully saved estimated alpha and loss (HTTP 200).
 
-Automated testing was also performed using pytest.
+Automated testing was performed using pytest.
 
-**Test result:** 3 passed, 0 failed.
+**Test result: 4 passed, 0 failed.**

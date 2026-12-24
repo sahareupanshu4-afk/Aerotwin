@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 import torch
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -19,21 +19,25 @@ from database.schema import (
 )
 
 
-# Project directory
+# -----------------------------------
+# Project directory and imports
+# -----------------------------------
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# Add project root to Python path
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-# Import PINN model
 from Pinn.model import PINN
 
 
 app = FastAPI(title="AeroTwin API")
 
 
-# Enable CORS middleware
+# -----------------------------------
+# CORS configuration
+# -----------------------------------
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -43,7 +47,10 @@ app.add_middleware(
 )
 
 
+# -----------------------------------
 # Create database tables
+# -----------------------------------
+
 Base.metadata.create_all(bind=engine)
 
 
@@ -106,7 +113,6 @@ class TrainingRunRequest(BaseModel):
     losses: list[LossInput] = Field(default_factory=list)
 
 
-# Request model for inverse results
 class InverseResultRequest(BaseModel):
     run_name: Optional[str] = None
     estimated_alpha: float = Field(gt=0)
@@ -149,10 +155,9 @@ def predict(request: PredictionRequest):
         if any(value < 0 or value > 1 for value in point):
             raise HTTPException(
                 status_code=400,
-                detail="All inputs x, y, z and t must be between 0 and 1"
+                detail="All input values must be between 0 and 1"
             )
 
-    # Convert input points into a PyTorch tensor
     inputs = torch.tensor(
         request.points,
         dtype=torch.float32,
@@ -164,13 +169,72 @@ def predict(request: PredictionRequest):
     z = inputs[:, 2:3]
     t = inputs[:, 3:4]
 
-    # Predict temperatures using the trained PINN
     with torch.no_grad():
         predictions = pinn_model(x, y, z, t)
 
     temperatures = predictions.squeeze(1).cpu().tolist()
 
     return {"temperatures": temperatures}
+
+
+# -----------------------------------
+# Temperature time-series endpoint
+# -----------------------------------
+
+@app.get("/timeseries")
+def get_temperature_timeseries(
+    x: float = Query(..., ge=0, le=1),
+    y: float = Query(..., ge=0, le=1),
+    z: float = Query(..., ge=0, le=1),
+    steps: int = Query(21, ge=2, le=201)
+):
+
+    coordinates = [x, y, z]
+
+    if not all(math.isfinite(value) for value in coordinates):
+        raise HTTPException(
+            status_code=400,
+            detail="Coordinates must be finite numbers"
+        )
+
+    # Generate equally spaced time values from 0 to 1
+    times = [
+        i / (steps - 1)
+        for i in range(steps)
+    ]
+
+    # Create points at the same spatial location
+    points = [
+        [x, y, z, time]
+        for time in times
+    ]
+
+    inputs = torch.tensor(
+        points,
+        dtype=torch.float32,
+        device=device
+    )
+
+    # Predict temperatures using the trained PINN
+    with torch.no_grad():
+        predictions = pinn_model(
+            inputs[:, 0:1],
+            inputs[:, 1:2],
+            inputs[:, 2:3],
+            inputs[:, 3:4]
+        )
+
+    temperatures = predictions.squeeze(1).cpu().tolist()
+
+    return {
+        "point": {
+            "x": x,
+            "y": y,
+            "z": z
+        },
+        "times": times,
+        "temperatures": temperatures
+    }
 
 
 # -----------------------------------
@@ -292,7 +356,10 @@ def list_training_runs():
 @app.post("/inverse-results")
 def save_inverse_result(request: InverseResultRequest):
 
-    if not math.isfinite(request.estimated_alpha) or not math.isfinite(request.loss):
+    if (
+        not math.isfinite(request.estimated_alpha)
+        or not math.isfinite(request.loss)
+    ):
         raise HTTPException(
             status_code=422,
             detail="Alpha and loss must be finite numbers"
