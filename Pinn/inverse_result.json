@@ -1,0 +1,7 @@
+{
+  "estimated_alpha": 0.9621959924697876,
+  "final_loss": 0.0001665442541707307,
+  "steps": 15000,
+  "true_alpha": 1.0,
+  "relative_error": 0.0378040075302124
+}

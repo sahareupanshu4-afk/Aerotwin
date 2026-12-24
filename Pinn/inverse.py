@@ -29,16 +29,31 @@ def ic_fn(x, y, z):
 def load_sensor_data(csv_path):
     """Sensor readings (x, y, z, t, T). The file has no y and z, because the test
     problem does not depend on them, so we give each reading random y and z."""
-    df = pd.read_csv(csv_path)
+    df = pd.read_csv(csv_path, encoding="utf-8-sig")
+    df.columns = [str(c).strip() for c in df.columns]  # ignore spaces around names
+    found = list(df.columns)
+    pick = lambda options: next((c for c in found if c in options), None)
+    x_col = pick(("x", "X"))
+    t_col = pick(("t", "time", "Time"))
+    # temperature column: a name starting with "temp", a capital T, "value", or the only column left
+    temp_col = next((c for c in found if c.lower().startswith("temp")), None) or pick(("T", "value", "Value"))
+    others = [c for c in found if c not in (x_col, t_col)]
+    if temp_col is None and len(others) == 1:
+        temp_col = others[0]
+    if None in (x_col, t_col, temp_col):
+        sys.exit(f"Could not find the x, t and temperature columns in {csv_path}. Columns found: {found}")
+    print(f"Using columns: x='{x_col}', t='{t_col}', temperature='{temp_col}' ({len(df)} rows)")
     col = lambda name: torch.tensor(df[name].values, dtype=torch.float32).reshape(-1, 1)
     g = torch.Generator().manual_seed(1)
-    x, t, T = col("x"), col("t"), col("temperature") / T_SCALE
+    x, t, T = col(x_col), col(t_col), col(temp_col) / T_SCALE
     y, z = torch.rand(len(x), 1, generator=g), torch.rand(len(x), 1, generator=g)
     return x, y, z, t, T
 
 
-def train(csv_path, steps=5000, alpha_guess=0.5, n=1000, w_data=1.0):
-    torch.manual_seed(0)
+def train(csv_path=None, steps=5000, alpha_guess=0.5, n=1000, w_data=1.0,
+          data=None, seed=0, verbose=True):
+    """Learn alpha. Sensor data comes from csv_path, or from `data` = (x, y, z, t, T)."""
+    torch.manual_seed(seed)
     model = PINN(LB, UB, hidden=64, layers=4)
     # alpha = exp(log_alpha), so alpha always stays positive
     log_alpha = torch.nn.Parameter(torch.tensor(float(alpha_guess)).log())
@@ -46,7 +61,7 @@ def train(csv_path, steps=5000, alpha_guess=0.5, n=1000, w_data=1.0):
         {"params": model.parameters(), "lr": 1e-3},
         {"params": [log_alpha], "lr": 1e-2},
     ])
-    sx, sy, sz, st, sT = load_sensor_data(csv_path)
+    sx, sy, sz, st, sT = data if data is not None else load_sensor_data(csv_path)
     for step in range(1, steps + 1):
         opt.zero_grad()
         alpha = log_alpha.exp()
@@ -55,7 +70,7 @@ def train(csv_path, steps=5000, alpha_guess=0.5, n=1000, w_data=1.0):
         loss = l_pde + l_ic + l_bc + w_data * l_data
         loss.backward()
         opt.step()
-        if step % 500 == 0 or step == 1:
+        if verbose and (step % 500 == 0 or step == 1):
             print(f"step {step:5d} | alpha {alpha.item():.4f} | total {loss.item():.2e} "
                   f"| pde {l_pde.item():.2e} | data {l_data.item():.2e}")
     return model, log_alpha.exp().item(), loss.item()
