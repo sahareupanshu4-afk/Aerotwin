@@ -76,3 +76,48 @@ The time-series endpoint successfully returns temperature predictions at a fixed
 
 - Coordinate with Safura to connect the endpoint to the frontend chart.
 - Continue API testing and prepare for the Mid Review.
+
+
+## December 27 - Week 3 Day 3: API Verification
+
+### Work Completed
+
+- Checked and merged the latest main branch into the kaveri branch.
+- Verified the existing GET `/timeseries` endpoint.
+- Verified the POST `/inverse-results` endpoint for saving estimated alpha and loss.
+- Tested both endpoints locally using Swagger UI.
+- Checked the hosted AeroTwin API on Render.
+- Verified the hosted time-series endpoint.
+- Verified the hosted inverse results endpoint.
+- Confirmed that the hosted health check was accessible.
+
+### Testing Results
+
+- Automated backend tests: 4 passed.
+- Local GET `/timeseries`: HTTP 200.
+- Local POST `/inverse-results`: HTTP 200.
+- Hosted GET `/timeseries`: HTTP 200.
+- Hosted POST `/inverse-results`: HTTP 200.
+
+### Sample API Test
+
+The inverse results endpoint was tested with:
+- Run name: `hosted-day3-test`
+- Estimated alpha: 0.968
+- Loss: 0.001
+
+The result was successfully saved in the hosted database.
+
+Note: These alpha and loss values were sample API test inputs, not new scientific training results.
+
+### Result
+
+Both the time-series prediction endpoint and inverse results storage endpoint were verified locally and on the hosted API.
+
+All four automated backend tests passed successfully.
+
+### Next Steps
+
+- Coordinate with Safura for frontend integration of the time-series endpoint.
+- Continue backend validation.
+- Prepare for the Mid Review.
