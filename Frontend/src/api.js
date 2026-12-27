@@ -2,6 +2,10 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "https://aerotwin-km9h.onrender.com"
 ).replace(/\/+$/, "");
 
+const PROBE_TIME_STEPS = Array.from({ length: 21 }, (_, i) =>
+  Number((i * 0.05).toFixed(2))
+);
+
 export async function fetchTemperatures(points) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 60000);
@@ -38,23 +42,7 @@ export async function fetchTemperatures(points) {
   }
 }
 
-export function buildDummyTimeseries(x = 0.5, y = 0.5, z = 0.5, steps = 21) {
-  const times = [];
-  const temperatures = [];
-  const spatial = 0.65 * z + 0.35 * y;
-
-  for (let i = 0; i < steps; i++) {
-    const t = Number((i / (steps - 1)).toFixed(2));
-    const wave = 0.25 * Math.sin(t * Math.PI + x * 1.4);
-    const clamped = Math.min(1, Math.max(0, spatial * (0.45 + 0.55 * t) + wave));
-    times.push(t);
-    temperatures.push(Number((300 + 900 * clamped).toFixed(2)));
-  }
-
-  return { times, temperatures, source: "dummy" };
-}
-
-export async function fetchTimeseries(x = 0.5, y = 0.5, z = 0.5, timeoutMs = 8000) {
+export async function fetchTimeseries(x = 0.5, y = 0.5, z = 0.5, timeoutMs = 6000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -69,31 +57,39 @@ export async function fetchTimeseries(x = 0.5, y = 0.5, z = 0.5, timeoutMs = 800
       signal: controller.signal,
     });
 
-    if (!response.ok) {
-      throw new Error(`/timeseries returned HTTP ${response.status}`);
-    }
+    if (response.ok) {
+      const data = await response.json();
 
-    const data = await response.json();
-
-    if (Array.isArray(data?.times) && Array.isArray(data?.temperatures)) {
-      return { times: data.times, temperatures: data.temperatures, source: "live" };
+      if (Array.isArray(data?.times) && Array.isArray(data?.temperatures)) {
+        return { times: data.times, temperatures: data.temperatures, source: "timeseries" };
+      }
+      if (Array.isArray(data?.t) && Array.isArray(data?.T)) {
+        return { times: data.t, temperatures: data.T, source: "timeseries" };
+      }
+      if (Array.isArray(data)) {
+        return {
+          times: data.map((row) => row.t ?? row.time),
+          temperatures: data.map((row) => row.T ?? row.temperature),
+          source: "timeseries",
+        };
+      }
     }
-    if (Array.isArray(data?.t) && Array.isArray(data?.T)) {
-      return { times: data.t, temperatures: data.T, source: "live" };
-    }
-    if (Array.isArray(data)) {
-      return {
-        times: data.map((row) => row.t ?? row.time),
-        temperatures: data.map((row) => row.T ?? row.temperature),
-        source: "live",
-      };
-    }
-
-    throw new Error("Invalid response format from /timeseries");
   } catch (err) {
-    console.warn("Using dummy timeseries fallback:", err.message);
-    return buildDummyTimeseries(x, y, z);
+    console.warn("/timeseries unavailable, querying real /predict probe points:", err.message);
   } finally {
     clearTimeout(timeoutId);
   }
+
+  const probePoints = PROBE_TIME_STEPS.map((t) => [x, y, z, t]);
+  const temperatures = await fetchTemperatures(probePoints);
+
+  if (temperatures.length !== PROBE_TIME_STEPS.length) {
+    throw new Error("Unexpected response length from /predict for probe series");
+  }
+
+  return {
+    times: PROBE_TIME_STEPS,
+    temperatures,
+    source: "predict",
+  };
 }

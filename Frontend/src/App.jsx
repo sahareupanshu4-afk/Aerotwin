@@ -208,11 +208,9 @@ function SculptedTurbineBlade({
       } catch (err) {
         if (!isCancelled) {
           console.error('Failed to fetch /predict:', err);
-          const fallback = buildFallbackTemps(uniqueBasePoints, vertexToUniqueIndex, tNorm);
-          const { min: minT, max: maxT } = getMinMax(fallback);
-          applyThermalColors(bladeGeometry, fallback, 300, 1200);
-          onRangeChange({ min: minT, max: maxT });
-          onErrorChange(err.message || 'API Offline (Dummy Fallback)');
+          applyNeutralColors(bladeGeometry);
+          onRangeChange(null);
+          onErrorChange(err.message || 'API Offline');
         }
       } finally {
         if (!isCancelled) {
@@ -381,14 +379,7 @@ export default function App() {
           <span className="hint-text">Drag to orbit • Scroll to zoom</span>
         </div>
 
-        <TempOverTimeChart
-          time={time}
-          retryCount={retryCount}
-          onSelectTime={(nextT) => {
-            setIsPlaying(false);
-            setTime(nextT);
-          }}
-        />
+        <TempOverTimeChart time={time} retryCount={retryCount} />
 
         <div className="legend-pill">
           <div className="legend-top">

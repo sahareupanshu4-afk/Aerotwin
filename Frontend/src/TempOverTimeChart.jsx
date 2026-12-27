@@ -1,25 +1,38 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Plot from "react-plotly.js";
-import { buildDummyTimeseries, fetchTimeseries } from "./api";
+import { fetchTimeseries } from "./api";
 
 const PROBE_POINT = { x: 0.5, y: 0.5, z: 0.5 };
 
 export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
-  const [series, setSeries] = useState(() =>
-    buildDummyTimeseries(PROBE_POINT.x, PROBE_POINT.y, PROBE_POINT.z)
-  );
+  const [series, setSeries] = useState({ times: [], temperatures: [], source: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     let isCancelled = false;
 
     async function loadProbeSeries() {
-      const result = await fetchTimeseries(
-        PROBE_POINT.x,
-        PROBE_POINT.y,
-        PROBE_POINT.z
-      );
-      if (!isCancelled) {
-        setSeries(result);
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await fetchTimeseries(
+          PROBE_POINT.x,
+          PROBE_POINT.y,
+          PROBE_POINT.z
+        );
+        if (!isCancelled) {
+          setSeries(result);
+        }
+      } catch (err) {
+        if (!isCancelled) {
+          setSeries({ times: [], temperatures: [], source: null });
+          setError(err.message || "Failed to load probe series");
+        }
+      } finally {
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     }
 
@@ -42,6 +55,22 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
     }
     return series.temperatures[bestIdx];
   }, [series, time]);
+
+  if (loading && !series.times.length) {
+    return (
+      <div className="chart-pill chart-status">
+        Loading probe series...
+      </div>
+    );
+  }
+
+  if (error || !series.times.length) {
+    return (
+      <div className="chart-pill chart-status chart-status-error">
+        {error || "No probe data returned"}
+      </div>
+    );
+  }
 
   return (
     <div className="chart-pill">
@@ -82,16 +111,16 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
           showlegend: false,
           title: {
             text:
-              series.source === "live"
-                ? "Probe (0.5, 0.5, 0.5) • Live"
-                : "Probe (0.5, 0.5, 0.5) • Dummy",
+              series.source === "timeseries"
+                ? "Probe (0.5, 0.5, 0.5) • /timeseries"
+                : "Probe (0.5, 0.5, 0.5) • /predict",
             font: { size: 10, color: "#e2e8f0" },
             y: 0.94,
           },
           xaxis: {
             range:[0, 1],
             tickvals: [0, 0.5, 1],
-            ticktext: ["0.0s", "0.5s", "1.0s"],
+            ticktext: ["0.0 s", "0.5 s", "1.0 s"],
             tickfont: { size: 9, color: "#94a3b8" },
             gridcolor: "rgba(148, 163, 184, 0.14)",
             zeroline: false,
