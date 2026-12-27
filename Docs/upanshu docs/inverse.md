@@ -67,3 +67,39 @@ freshly generated sensor data (50 positions x 20 times). The true alpha is 1.0.
 ## Next
 - Try longer training and different loss weights to see whether the small
   downward bias goes away.
+
+  ## Why is alpha slightly below 1.0? (bias test)
+All 18 runs of the first experiment gave an alpha below the true value of 1.0.
+I tested five setups on the same sensor data (noise 0.5), with 3 seeds each:
+
+| Config | What changed | Mean alpha | Std | Mean error |
+|---|---|---|---|---|
+| baseline | 5000 steps, data weight 1 | 0.9740 | 0.0081 | -2.6% |
+| longer | 15000 steps | 0.9822 | 0.0079 | -1.8% |
+| data x10 | data loss weight 10 | 0.9955 | 0.0007 | -0.4% |
+| more pts | 3000 physics points per step | 0.9712 | 0.0091 | -2.9% |
+| start 1.0 | start at the true alpha | 0.9784 | 0.0112 | -2.2% |
+
+## What I found
+- Giving the sensor data a weight of 10 gave the best result: all three seeds
+  ended between 0.995 and 0.996. The effect is much larger than the variation
+  between seeds.
+- Starting at exactly 1.0 still ended below 1.0, so the bias does not come
+  from the starting guess.
+- Longer training helped a little (-1.8% against -2.6%), but the gap is about
+  one standard deviation, so I cannot say it is real with 3 seeds.
+- More physics points did not help.
+- All 15 estimates were below 1.0, even with the data weight of 10, so a small
+  bias remains (about -0.4%).
+- A possible explanation is that with weight 1 the physics loss and the data
+  loss compete, and alpha absorbs part of the physics mismatch. I did not test
+  this directly.
+
+## Limits
+- One noise level (0.5) and 3 seeds per setting.
+- A larger data weight may fit the noise when the data is noisier. I have not
+  tested weight 10 with noise 5.0.
+
+## Next
+Repeat the 18-run experiment with data weight 10, especially noise 5.0,
+before changing the default weight.
