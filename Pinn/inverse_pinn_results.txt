@@ -1,0 +1,5 @@
+True alpha: 1.0
+Estimated alpha: 0.97296531
+Percentage error: 2.703469%
+MAE: 0.557483
+RMSE: 0.682618
