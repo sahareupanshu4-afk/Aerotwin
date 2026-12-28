@@ -1,0 +1,8 @@
+Trained PINN vs Analytical Baseline
+===================================
+Alpha: 0.1
+Grid: 100 x 100
+y = 0.5, z = 0.5
+MAE: 0.00209962
+RMSE: 0.00216854
+Maximum Error: 0.00454487

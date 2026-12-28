@@ -222,6 +222,8 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-Backend/database/*.db
-
+Backend/database/ HEAD
 node_modules/
+
+*.db
+ main

@@ -10,7 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from database.connection import engine, SessionLocal
-from database.schema import Base, Run, Parameter, Loss
+from database.schema import (
+    Base,
+    Run,
+    Parameter,
+    Loss,
+    InverseResult
+)
 
 
 # Project directory
@@ -98,6 +104,13 @@ class TrainingRunRequest(BaseModel):
     status: str = "completed"
     parameters: list[ParameterInput] = Field(default_factory=list)
     losses: list[LossInput] = Field(default_factory=list)
+
+
+# Request model for inverse results
+class InverseResultRequest(BaseModel):
+    run_name: Optional[str] = None
+    estimated_alpha: float = Field(gt=0)
+    loss: float = Field(ge=0)
 
 
 # -----------------------------------
@@ -267,6 +280,52 @@ def list_training_runs():
             })
 
         return {"runs": results}
+
+    finally:
+        db.close()
+
+
+# -----------------------------------
+# Save inverse problem results
+# -----------------------------------
+
+@app.post("/inverse-results")
+def save_inverse_result(request: InverseResultRequest):
+
+    if not math.isfinite(request.estimated_alpha) or not math.isfinite(request.loss):
+        raise HTTPException(
+            status_code=422,
+            detail="Alpha and loss must be finite numbers"
+        )
+
+    db = SessionLocal()
+
+    try:
+        new_result = InverseResult(
+            run_name=request.run_name,
+            estimated_alpha=request.estimated_alpha,
+            loss=request.loss
+        )
+
+        db.add(new_result)
+        db.commit()
+        db.refresh(new_result)
+
+        return {
+            "message": "Inverse result saved successfully",
+            "id": new_result.id,
+            "run_name": new_result.run_name,
+            "estimated_alpha": new_result.estimated_alpha,
+            "loss": new_result.loss,
+            "created_at": new_result.created_at
+        }
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save inverse result"
+        )
 
     finally:
         db.close()
