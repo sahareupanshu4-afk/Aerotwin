@@ -396,3 +396,34 @@ def save_inverse_result(request: InverseResultRequest):
 
     finally:
         db.close()
+
+
+# -----------------------------------
+# Retrieve saved inverse problem results
+# -----------------------------------
+
+@app.get("/inverse-results")
+def get_inverse_results():
+
+    db = SessionLocal()
+
+    try:
+        results = db.query(InverseResult).order_by(
+            InverseResult.id.desc()
+        ).all()
+
+        return {
+            "inverse_results": [
+                {
+                    "id": result.id,
+                    "run_name": result.run_name,
+                    "estimated_alpha": result.estimated_alpha,
+                    "loss": result.loss,
+                    "created_at": result.created_at
+                }
+                for result in results
+            ]
+        }
+
+    finally:
+        db.close()

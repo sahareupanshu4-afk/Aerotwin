@@ -121,3 +121,64 @@ All four automated backend tests passed successfully.
 - Coordinate with Safura for frontend integration of the time-series endpoint.
 - Continue backend validation.
 - Prepare for the Mid Review.
+
+## December 28 - Week 3 Day 4: Dockerized Backend
+
+### Work Completed
+
+- Added a GET `/inverse-results` endpoint to retrieve saved inverse problem results.
+- Created a Dockerfile in the project root.
+- Configured Docker with Python 3.11 and CPU-based PyTorch.
+- Included the FastAPI backend and trained PINN model (`Pinn/pinn.pt`) in the Docker image.
+- Built the Docker image named `aerotwin-backend`.
+- Started the container named `aerotwin-api`.
+- Connected the SQLite database using a Docker volume to preserve saved results.
+
+### Docker Testing Results
+
+- Docker image build: Successful.
+- Docker container startup: Successful.
+- GET `/health`: HTTP 200.
+- POST `/predict`: HTTP 200.
+- GET `/inverse-results`: HTTP 200.
+- Confirmed that the trained PINN model loaded and generated predictions inside Docker.
+- Confirmed that previously saved inverse results were retrieved successfully from the SQLite database.
+
+### Sample Prediction
+
+Input:
+- x = 0.5
+- y = 0.1
+- z = 1.0
+- t = 0.5
+
+Predicted temperature: 0.6077615022659302
+
+### Inverse Results Verification
+
+Successfully retrieved two previously saved records:
+
+- `week3-day3-test`: estimated alpha = 0.968, loss = 0.001.
+- `week3-inverse-test`: estimated alpha = 1.0, loss = 0.01.
+
+These are previously saved API test records, not new scientific training results.
+
+### Result
+
+The AeroTwin backend was successfully containerized using Docker. The API, trained PINN prediction and saved inverse-result retrieval were verified inside the running Docker container.
+
+### What I Learned
+
+- Creating and configuring a Dockerfile.
+- Building Docker images and running containers.
+- Running a FastAPI application inside Docker.
+- Including a trained PyTorch model in a Docker image.
+- Using Docker volumes to preserve SQLite database data.
+- Testing API endpoints inside a container.
+
+### Next Steps
+
+- Complete remaining backend integration and validation.
+- Coordinate with the team for final project integration.
+- Document and test the final Docker setup.
+
