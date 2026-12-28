@@ -4,7 +4,29 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { fetchTemperatures } from './api';
 import TempOverTimeChart from './TempOverTimeChart';
+import InverseResultPanel from './InverseResultPanel';
 import './App.css';
+
+function applyNeutralColors(geom) {
+  const pos = geom.attributes.position;
+  let colorAttr = geom.attributes.color;
+
+  if (!colorAttr) {
+    colorAttr = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
+    geom.setAttribute('color', colorAttr);
+  }
+
+  const colors = colorAttr.array;
+  const neutral = new THREE.Color('#94a3b8');
+
+  for (let i = 0; i < pos.count; i++) {
+    colors[i * 3] = neutral.r;
+    colors[i * 3 + 1] = neutral.g;
+    colors[i * 3 + 2] = neutral.b;
+  }
+
+  colorAttr.needsUpdate = true;
+}
 
 function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
   const pos = geom.attributes.position;
@@ -54,17 +76,6 @@ function getMinMax(values) {
     if (v > max) max = v;
   }
   return { min, max };
-}
-
-function buildFallbackTemps(basePoints, vertexMap, tNorm) {
-  const out = new Float32Array(vertexMap.length);
-  for (let i = 0; i < vertexMap.length; i++) {
-    const [nx, ny, nz] = basePoints[vertexMap[i]];
-    const spatial = 0.65 * nz + 0.35 * ny;
-    const wave = 0.25 * Math.sin(tNorm * Math.PI + nx * 1.4);
-    out[i] = 300 + 900 * THREE.MathUtils.clamp(spatial * (0.45 + 0.55 * tNorm) + wave, 0, 1);
-  }
-  return out;
 }
 
 function SculptedTurbineBlade({
@@ -149,8 +160,7 @@ function SculptedTurbineBlade({
       indexMap[i] = uniqueIdx;
     }
 
-    const initialTemps = buildFallbackTemps(uniquePoints, indexMap, 0);
-    applyThermalColors(geom, initialTemps, 300, 1200);
+    applyNeutralColors(geom);
     geom.computeVertexNormals();
 
     return {
@@ -159,6 +169,7 @@ function SculptedTurbineBlade({
       vertexToUniqueIndex: indexMap,
     };
   }, []);
+
   useEffect(() => {
     let isCancelled = false;
 
@@ -256,14 +267,13 @@ function SculptedTurbineBlade({
     </group>
   );
 }
-
 export default function App() {
   const [time, setTime] = useState(0.0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
-  const [tempRange, setTempRange] = useState({ min: 300, max: 1200 });
+  const [tempRange, setTempRange] = useState(null);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -279,7 +289,7 @@ export default function App() {
   const statusText = loading
     ? `Fetching PINN (t = ${time.toFixed(2)}s)...`
     : error
-    ? 'API Error (Dummy Fallback)'
+    ? 'API Offline'
     : `Live PINN Field • t = ${time.toFixed(2)}s`;
 
   return (
@@ -381,6 +391,8 @@ export default function App() {
 
         <TempOverTimeChart time={time} retryCount={retryCount} />
 
+        <InverseResultPanel retryCount={retryCount} />
+
         <div className="legend-pill">
           <div className="legend-top">
             <span className="legend-title">Thermal Gradient</span>
@@ -388,9 +400,9 @@ export default function App() {
           </div>
           <div className="legend-bar" />
           <div className="legend-scale">
-            <span>{tempRange.min.toFixed(1)} K</span>
-            <span>{((tempRange.min + tempRange.max) / 2).toFixed(1)} K</span>
-            <span>{tempRange.max.toFixed(1)} K</span>
+            <span>{tempRange ? `${tempRange.min.toFixed(1)} K` : '—'}</span>
+            <span>{tempRange ? `${((tempRange.min + tempRange.max) / 2).toFixed(1)} K` : '—'}</span>
+            <span>{tempRange ? `${tempRange.max.toFixed(1)} K` : '—'}</span>
           </div>
         </div>
       </div>
