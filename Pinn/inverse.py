@@ -3,9 +3,12 @@
 The PINN does not know alpha. It starts from a wrong guess and learns it, together
 with the network weights, from (1) the heat equation, (2) the initial and boundary
 conditions and (3) Kaveri's sensor readings (columns: x, t, temperature).
-Usage:  python Pinn/inverse.py [steps] [csv_path] [true_alpha]
+Usage:  python Pinn/inverse.py [steps] [csv_path] [true_alpha] [data_weight]
   e.g.  python Pinn/inverse.py 500                      (quick test, data/sensor_data.csv)
         python Pinn/inverse.py 5000 data/sensor_data.csv 1.0
+        python Pinn/inverse.py 5000 data/sensor_data.csv 1.0 1    (data weight 1 instead of 10)
+The data loss weight is 10 by default: in our experiments it gave the most accurate alpha
+for the noise level of data/sensor_data.csv (0.5), compared with weight 1.
 """
 import json
 import sys
@@ -18,6 +21,7 @@ from conditions import all_losses
 from model import PINN
 
 LB, UB = [0, 0, 0, 0], [1, 1, 1, 1]
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"  # use the GPU when there is one
 T_SCALE = 100.0  # the sensor file peaks near 100, so we divide by 100 to get values near 1
 here = Path(__file__).parent
 
@@ -54,14 +58,14 @@ def train(csv_path=None, steps=5000, alpha_guess=0.5, n=1000, w_data=1.0,
           data=None, seed=0, verbose=True):
     """Learn alpha. Sensor data comes from csv_path, or from `data` = (x, y, z, t, T)."""
     torch.manual_seed(seed)
-    model = PINN(LB, UB, hidden=64, layers=4)
+    model = PINN(LB, UB, hidden=64, layers=4).to(DEVICE)
     # alpha = exp(log_alpha), so alpha always stays positive
-    log_alpha = torch.nn.Parameter(torch.tensor(float(alpha_guess)).log())
+    log_alpha = torch.nn.Parameter(torch.tensor(float(alpha_guess), device=DEVICE).log())
     opt = torch.optim.Adam([
         {"params": model.parameters(), "lr": 1e-3},
         {"params": [log_alpha], "lr": 1e-2},
     ])
-    sx, sy, sz, st, sT = data if data is not None else load_sensor_data(csv_path)
+    sx, sy, sz, st, sT = [v.to(DEVICE) for v in (data if data is not None else load_sensor_data(csv_path))]
     for step in range(1, steps + 1):
         opt.zero_grad()
         alpha = log_alpha.exp()
@@ -80,12 +84,15 @@ if __name__ == "__main__":
     steps = int(sys.argv[1]) if len(sys.argv) > 1 else 5000
     csv_path = Path(sys.argv[2]) if len(sys.argv) > 2 else here.parent / "data" / "sensor_data.csv"
     true_alpha = float(sys.argv[3]) if len(sys.argv) > 3 else None
+    w_data = float(sys.argv[4]) if len(sys.argv) > 4 else 10.0
     if not csv_path.exists():
         sys.exit(f"Sensor file not found: {csv_path}. Pass its path as the second argument.")
 
-    model, alpha_est, final_loss = train(csv_path, steps)
+    print(f"Using device: {DEVICE}")
+    model, alpha_est, final_loss = train(csv_path, steps, w_data=w_data)
     print(f"Estimated alpha: {alpha_est:.4f}")
-    result = {"estimated_alpha": alpha_est, "final_loss": final_loss, "steps": steps}
+    result = {"estimated_alpha": alpha_est, "final_loss": final_loss, "steps": steps,
+              "data_weight": w_data}
     if true_alpha is not None:
         result["true_alpha"] = true_alpha
         result["relative_error"] = abs(alpha_est - true_alpha) / true_alpha
