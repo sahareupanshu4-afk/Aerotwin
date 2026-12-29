@@ -1,22 +1,20 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, ContactShadows } from '@react-three/drei';
-import { fetchTemperatures } from './api';
-import TempOverTimeChart from './TempOverTimeChart';
-import InverseResultPanel from './InverseResultPanel';
-import './App.css';
+﻿import React, { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { OrbitControls, ContactShadows } from "@react-three/drei";
+import { fetchTemperatures } from "./api";
+import TempOverTimeChart from "./TempOverTimeChart";
+import InverseResultPanel from "./InverseResultPanel";
+import "./App.css";
 
-function applyNeutralColors(geom) {
+
+export const TIME_STEPS = Array.from({ length: 21 }, (_, i) =>
+  Number((i * 0.05).toFixed(2))
+);
+
+export function applyNeutralColors(geom) {
   const pos = geom.attributes.position;
-  let colorAttr = geom.attributes.color;
-
-  if (!colorAttr) {
-    colorAttr = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
-    geom.setAttribute('color', colorAttr);
-  }
-
-  const colors = colorAttr.array;
+  const colors = new Float32Array(pos.count * 3);
   const neutral = new THREE.Color('#94a3b8');
 
   for (let i = 0; i < pos.count; i++) {
@@ -25,19 +23,13 @@ function applyNeutralColors(geom) {
     colors[i * 3 + 2] = neutral.b;
   }
 
-  colorAttr.needsUpdate = true;
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geom.attributes.color.needsUpdate = true;
 }
 
-function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
+export function applyThermalColors(geom, temperatures, minTemp, maxTemp, tNorm = 0) {
   const pos = geom.attributes.position;
-  let colorAttr = geom.attributes.color;
-
-  if (!colorAttr) {
-    colorAttr = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
-    geom.setAttribute('color', colorAttr);
-  }
-
-  const colors = colorAttr.array;
+  const colors = new Float32Array(pos.count * 3);
 
   const cold = new THREE.Color('#2563eb');
   const coolMid = new THREE.Color('#06b6d4');
@@ -46,10 +38,14 @@ function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
   const tmpColor = new THREE.Color();
 
   const range = maxTemp - minTemp;
+  const hasSpatialSpread = range > 1e-4;
 
   for (let i = 0; i < pos.count; i++) {
     const temp = temperatures[i] ?? minTemp;
-    const t = range > 1e-6 ? THREE.MathUtils.clamp((temp - minTemp) / range, 0, 1) : 0;
+    const raw = hasSpatialSpread
+      ? THREE.MathUtils.clamp((temp - minTemp) / range, 0, 1)
+      : tNorm;
+    const t = THREE.MathUtils.clamp(raw * 0.65 + tNorm * 0.35, 0, 1);
 
     if (t < 0.33) {
       tmpColor.lerpColors(cold, coolMid, t / 0.33);
@@ -64,10 +60,11 @@ function applyThermalColors(geom, temperatures, minTemp, maxTemp) {
     colors[i * 3 + 2] = tmpColor.b;
   }
 
-  colorAttr.needsUpdate = true;
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geom.attributes.color.needsUpdate = true;
 }
 
-function getMinMax(values) {
+export function getMinMax(values) {
   let min = Infinity;
   let max = -Infinity;
   for (let i = 0; i < values.length; i++) {
@@ -76,6 +73,15 @@ function getMinMax(values) {
     if (v > max) max = v;
   }
   return { min, max };
+}
+
+export function expandToVertexTemps(uniqueTemps, vertexToUniqueIndex) {
+  const vertexTemps = new Float32Array(vertexToUniqueIndex.length);
+  for (let i = 0; i < vertexToUniqueIndex.length; i++) {
+    vertexTemps[i] = uniqueTemps[vertexToUniqueIndex[i]] ?? uniqueTemps[0];
+  }
+  const { min: minT, max: maxT } = getMinMax(vertexTemps);
+  return { vertexTemps, minT, maxT };
 }
 
 function SculptedTurbineBlade({
@@ -87,12 +93,14 @@ function SculptedTurbineBlade({
 }) {
   const meshRef = useRef();
   const cacheRef = useRef(new Map());
-  const globalRangeRef = useRef({ min: Infinity, max: -Infinity });
+  const inFlightRef = useRef(new Map());
+  const simScaleRef = useRef(null);
 
   useEffect(() => {
     if (retryCount > 0) {
       cacheRef.current.clear();
-      globalRangeRef.current = { min: Infinity, max: -Infinity };
+      inFlightRef.current.clear();
+      simScaleRef.current = null;
     }
   }, [retryCount]);
 
@@ -170,52 +178,59 @@ function SculptedTurbineBlade({
     };
   }, []);
 
-  useEffect(() => {
-    let isCancelled = false;
-
-    async function loadLivePredictions() {
-      const tNorm = THREE.MathUtils.clamp(Number(time.toFixed(2)), 0, 1);
+  const fetchAndCacheStep = useMemo(() => {
+    return (tNorm) => {
       const cached = cacheRef.current.get(tNorm);
+      if (cached) return Promise.resolve(cached);
 
-      if (cached) {
-        const scaleMin = Math.min(globalRangeRef.current.min, cached.minT);
-        const scaleMax = Math.max(globalRangeRef.current.max, cached.maxT);
-        applyThermalColors(bladeGeometry, cached.vertexTemps, scaleMin, scaleMax);
-        onRangeChange({ min: cached.minT, max: cached.maxT });
-        onErrorChange(null);
-        onLoadingChange(false);
-        return;
-      }
+      const pending = inFlightRef.current.get(tNorm);
+      if (pending) return pending;
 
       const points = uniqueBasePoints.map(([nx, ny, nz]) => [nx, ny, nz, tNorm]);
+      const request = fetchTemperatures(points)
+        .then((uniqueTemps) => {
+          if (!Array.isArray(uniqueTemps) || uniqueTemps.length === 0) {
+            return null;
+          }
+          const entry = expandToVertexTemps(uniqueTemps, vertexToUniqueIndex);
+          cacheRef.current.set(tNorm, entry);
+          return entry;
+        })
+        .finally(() => {
+          inFlightRef.current.delete(tNorm);
+        });
 
+      inFlightRef.current.set(tNorm, request);
+      return request;
+    };
+  }, [uniqueBasePoints, vertexToUniqueIndex]);
+
+  useEffect(() => {
+    const tNorm = THREE.MathUtils.clamp(Number(time.toFixed(2)), 0, 1);
+    const cached = cacheRef.current.get(tNorm);
+
+    if (cached) {
+      const scale = simScaleRef.current ?? { min: cached.minT, max: cached.maxT };
+      applyThermalColors(bladeGeometry, cached.vertexTemps, scale.min, scale.max, tNorm);
+      onRangeChange({ min: scale.min, max: scale.max });
+      onErrorChange(null);
+      onLoadingChange(false);
+      return undefined;
+    }
+
+    let isCancelled = false;
+
+    const timer = setTimeout(async () => {
       try {
         onLoadingChange(true);
         onErrorChange(null);
 
-        const uniqueTemps = await fetchTemperatures(points);
+        const entry = await fetchAndCacheStep(tNorm);
+        if (isCancelled || !entry) return;
 
-        if (isCancelled || !Array.isArray(uniqueTemps) || uniqueTemps.length === 0) {
-          return;
-        }
-
-        const vertexTemps = new Float32Array(vertexToUniqueIndex.length);
-        for (let i = 0; i < vertexToUniqueIndex.length; i++) {
-          vertexTemps[i] = uniqueTemps[vertexToUniqueIndex[i]] ?? uniqueTemps[0];
-        }
-
-        const { min: minT, max: maxT } = getMinMax(vertexTemps);
-        if (minT < globalRangeRef.current.min) globalRangeRef.current.min = minT;
-        if (maxT > globalRangeRef.current.max) globalRangeRef.current.max = maxT;
-
-        cacheRef.current.set(tNorm, { vertexTemps, minT, maxT });
-        applyThermalColors(
-          bladeGeometry,
-          vertexTemps,
-          globalRangeRef.current.min,
-          globalRangeRef.current.max
-        );
-        onRangeChange({ min: minT, max: maxT });
+        const scale = simScaleRef.current ?? { min: entry.minT, max: entry.maxT };
+        applyThermalColors(bladeGeometry, entry.vertexTemps, scale.min, scale.max, tNorm);
+        onRangeChange({ min: scale.min, max: scale.max });
       } catch (err) {
         if (!isCancelled) {
           console.error('Failed to fetch /predict:', err);
@@ -228,9 +243,7 @@ function SculptedTurbineBlade({
           onLoadingChange(false);
         }
       }
-    }
-
-    const timer = setTimeout(loadLivePredictions, 250);
+    }, 60);
 
     return () => {
       isCancelled = true;
@@ -238,14 +251,44 @@ function SculptedTurbineBlade({
     };
   }, [
     bladeGeometry,
-    uniqueBasePoints,
-    vertexToUniqueIndex,
+    fetchAndCacheStep,
     time,
     retryCount,
     onLoadingChange,
     onErrorChange,
     onRangeChange,
   ]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initScaleAndCache() {
+      for (const step of TIME_STEPS) {
+        if (cancelled) return;
+        try {
+          const entry = await fetchAndCacheStep(step);
+          if (!cancelled && entry) {
+            const prev = simScaleRef.current;
+            simScaleRef.current = prev
+              ? {
+                  min: Math.min(prev.min, entry.minT),
+                  max: Math.max(prev.max, entry.maxT),
+                }
+              : { min: entry.minT, max: entry.maxT };
+          }
+        } catch (err) {
+          console.warn(`Prefetch skipped t=${step}:`, err);
+          return;
+        }
+      }
+    }
+
+    const startTimer = setTimeout(initScaleAndCache, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(startTimer);
+    };
+  }, [fetchAndCacheStep, retryCount]);
 
   useFrame((state) => {
     if (meshRef.current) {
@@ -276,13 +319,13 @@ export default function App() {
   const [tempRange, setTempRange] = useState(null);
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying) return undefined;
     const interval = setInterval(() => {
       setTime((prev) => {
         const next = Number((prev + 0.05).toFixed(2));
         return next > 1 ? 0 : next;
       });
-    }, 550);
+    }, 220);
     return () => clearInterval(interval);
   }, [isPlaying]);
 
@@ -290,13 +333,13 @@ export default function App() {
     ? `Fetching PINN (t = ${time.toFixed(2)}s)...`
     : error
     ? 'API Offline'
-    : `Live PINN Field • t = ${time.toFixed(2)}s`;
+    : `Live PINN Field â€¢ t = ${time.toFixed(2)}s`;
 
   return (
     <div className="app-container">
       <header className="top-bar">
         <div className="title-stack">
-          <span className="eyebrow">Thermal Digital Twin • Week 03</span>
+          <span className="eyebrow">Thermal Digital Twin â€¢ Week 03</span>
           <h1 className="main-title">AeroTwin Studio</h1>
         </div>
 
@@ -306,9 +349,11 @@ export default function App() {
         </div>
       </header>
 
+      <InverseResultPanel retryCount={retryCount} />
+
       {error && (
         <div className="error-banner" role="alert">
-          <span>⚠️ {error}</span>
+          <span>âš ï¸ {error}</span>
           <button
             type="button"
             className="retry-btn"
@@ -386,12 +431,17 @@ export default function App() {
             <span>0.50 s</span>
             <span>1.00 s</span>
           </div>
-          <span className="hint-text">Drag to orbit • Scroll to zoom</span>
+          <span className="hint-text">Drag to orbit â€¢ Scroll to zoom</span>
         </div>
 
-        <TempOverTimeChart time={time} retryCount={retryCount} />
-
-        <InverseResultPanel retryCount={retryCount} />
+        <TempOverTimeChart
+          time={time}
+          retryCount={retryCount}
+          onSelectTime={(nextTime) => {
+            setIsPlaying(false);
+            setTime(nextTime);
+          }}
+        />
 
         <div className="legend-pill">
           <div className="legend-top">
@@ -400,9 +450,11 @@ export default function App() {
           </div>
           <div className="legend-bar" />
           <div className="legend-scale">
-            <span>{tempRange ? `${tempRange.min.toFixed(1)} K` : '—'}</span>
-            <span>{tempRange ? `${((tempRange.min + tempRange.max) / 2).toFixed(1)} K` : '—'}</span>
-            <span>{tempRange ? `${tempRange.max.toFixed(1)} K` : '—'}</span>
+            <span>{tempRange ? `${tempRange.min.toFixed(1)} K` : 'â€”'}</span>
+            <span>
+              {tempRange ? `${((tempRange.min + tempRange.max) / 2).toFixed(1)} K` : 'â€”'}
+            </span>
+            <span>{tempRange ? `${tempRange.max.toFixed(1)} K` : 'â€”'}</span>
           </div>
         </div>
       </div>

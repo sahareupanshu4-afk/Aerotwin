@@ -9,6 +9,11 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const clampedTime = useMemo(() => {
+    const num = typeof time === "number" && Number.isFinite(time) ? time : 0;
+    return Math.min(1, Math.max(0, num));
+  }, [time]);
+
   useEffect(() => {
     let isCancelled = false;
 
@@ -21,13 +26,23 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
           PROBE_POINT.y,
           PROBE_POINT.z
         );
+        const times = Array.isArray(result?.times) ? result.times : [];
+        const temperatures = Array.isArray(result?.temperatures)
+          ? result.temperatures
+          : [];
+        const validCount = Math.min(times.length, temperatures.length);
+
         if (!isCancelled) {
-          setSeries(result);
+          setSeries({
+            times: times.slice(0, validCount),
+            temperatures: temperatures.slice(0, validCount),
+            source: result?.source ?? null,
+          });
         }
       } catch (err) {
         if (!isCancelled) {
           setSeries({ times: [], temperatures: [], source: null });
-          setError(err.message || "Failed to load probe series");
+          setError(err?.message || "Failed to load probe series");
         }
       } finally {
         if (!isCancelled) {
@@ -46,15 +61,18 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
     if (!series.times.length) return null;
     let bestIdx = 0;
     let bestDiff = Infinity;
-    for (let i = 0; i < series.times.length; i++) {
-      const diff = Math.abs(series.times[i] - time);
+    for (let i = 0; i < series.times.length; i += 1) {
+      const diff = Math.abs(series.times[i] - clampedTime);
       if (diff < bestDiff) {
         bestDiff = diff;
         bestIdx = i;
       }
     }
-    return series.temperatures[bestIdx];
-  }, [series, time]);
+    const candidate = series.temperatures[bestIdx];
+    return typeof candidate === "number" && Number.isFinite(candidate)
+      ? candidate
+      : null;
+  }, [series, clampedTime]);
 
   if (loading && !series.times.length) {
     return (
@@ -88,7 +106,7 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
           ...(activeTemp !== null
             ? [
                 {
-                  x: [time],
+                  x: [clampedTime],
                   y: [activeTemp],
                   type: "scatter",
                   mode: "markers",
@@ -118,7 +136,7 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
             y: 0.94,
           },
           xaxis: {
-            range:[0, 1],
+            range:[ 0, 1 ],
             tickvals: [0, 0.5, 1],
             ticktext: ["0.0 s", "0.5 s", "1.0 s"],
             tickfont: { size: 9, color: "#94a3b8" },
@@ -133,8 +151,8 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
           shapes: [
             {
               type: "line",
-              x0: time,
-              x1: time,
+              x0: clampedTime,
+              x1: clampedTime,
               y0: 0,
               y1: 1,
               yref: "paper",
@@ -145,7 +163,7 @@ export default function TempOverTimeChart({ time, retryCount, onSelectTime }) {
         config={{ displayModeBar: false, responsive: false }}
         onClick={(ev) => {
           const clickedT = ev?.points?.[0]?.x;
-          if (typeof clickedT === "number" && onSelectTime) {
+          if (typeof clickedT === "number" && Number.isFinite(clickedT) && onSelectTime) {
             const snapped = Math.round(clickedT * 20) / 20;
             onSelectTime(Math.min(1, Math.max(0, Number(snapped.toFixed(2)))));
           }

@@ -1,144 +1,135 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { fetchInverseRuns } from "./api";
 
 function formatAlpha(val) {
-  if (!Number.isFinite(val)) return "—";
-  return Math.abs(val) < 0.01 && val !== 0
+  if (typeof val !== "number" || !Number.isFinite(val)) return "—";
+  return Math.abs(val) < 1e-2 && val !== 0
     ? val.toExponential(3)
-    : val.toFixed(4);
+    : val.toFixed(5);
 }
 
-export default function InverseResultPanel({ retryCount = 0 }) {
+export default function InverseResultPanel({ retryCount }) {
   const [runs, setRuns] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
-  const [status, setStatus] = useState("loading");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [endpoint, setEndpoint] = useState(null);
+  const [selectedId, setSelectedId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
 
-    async function load() {
-      setStatus("loading");
-      setErrorMsg("");
+    async function loadRuns() {
+      setLoading(true);
+      setError(null);
       try {
-        const { runs: loaded } = await fetchInverseRuns();
-        if (cancelled) return;
-        setRuns(loaded);
-        if (loaded.length > 0) {
-          setSelectedId(loaded[loaded.length - 1].id);
-          setStatus("ready");
-        } else {
-          setStatus("empty");
+        const result = await fetchInverseRuns(15000, controller.signal);
+        const list = Array.isArray(result?.runs) ? result.runs : [];
+        if (!controller.signal.aborted) {
+          setRuns(list);
+          setEndpoint(result?.endpoint ?? null);
+          setSelectedId((prev) =>
+            list.some((r) => r.id === prev) ? prev : (list[0]?.id ?? "")
+          );
         }
       } catch (err) {
-        if (cancelled) return;
-        setErrorMsg(err.message || "Could not load inverse results.");
-        setStatus("error");
+        if (err?.name === "AbortError") return;
+        if (!controller.signal.aborted) {
+          setRuns([]);
+          setEndpoint(null);
+          setError(err?.message || "Failed to load inverse runs");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
-    load();
+    loadRuns();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [retryCount]);
 
-  const activeRun =
-    runs.find((r) => r.id === selectedId) ?? runs[runs.length - 1] ?? null;
-  const maxScale = activeRun
-    ? Math.max(
-        Math.abs(activeRun.estimatedAlpha),
-        Math.abs(activeRun.trueAlpha),
-        1e-9
-      ) * 1.15
-    : 1;
+  const activeRun = useMemo(
+    () => runs.find((r) => r.id === selectedId) || runs[0] || null,
+    [runs, selectedId]
+  );
 
   return (
-    <section className="inverse-panel" aria-label="Inverse Alpha Result">
+    <aside
+      className="inverse-panel"
+      aria-label="Inverse thermal diffusivity results"
+    >
       <div className="inverse-panel-header">
-        <span className="inverse-panel-title">Inverse Result (α)</span>
+        <span className="inverse-panel-title">
+          Inverse Result (α){endpoint ? ` • ${endpoint}` : ""}
+        </span>
         {runs.length > 1 && (
           <select
             className="inverse-run-select"
             value={activeRun?.id ?? ""}
             onChange={(e) => setSelectedId(e.target.value)}
-            aria-label="Select saved run"
+            aria-label="Select inverse run"
           >
             {runs.map((run) => (
               <option key={run.id} value={run.id}>
-                {run.label}
+                {run.label || run.id}
               </option>
             ))}
           </select>
         )}
       </div>
 
-      {status === "loading" && (
-        <p className="inverse-status">Loading saved runs…</p>
-      )}
-      {status === "empty" && (
-        <p className="inverse-status">No saved inverse runs in API yet.</p>
-      )}
-      {status === "error" && (
-        <p className="inverse-status inverse-error">{errorMsg}</p>
+      {loading && !runs.length && (
+        <p className="inverse-status">Loading saved inverse runs...</p>
       )}
 
-      {status === "ready" && activeRun && (
-        <>
-          <div className="inverse-metrics">
+      {!loading && (error || !activeRun) && (
+        <p className="inverse-status inverse-status-error">
+          {error || "No saved inverse runs returned"}
+        </p>
+      )}
+
+      {activeRun && (
+        <div className="inverse-grid">
+          <div className="inverse-metric">
+            <span className="inverse-label">Estimated α</span>
+            <span className="inverse-value">
+              {formatAlpha(activeRun.estimatedAlpha)}
+            </span>
+          </div>
+          <div className="inverse-metric">
+            <span className="inverse-label">True α</span>
+            <span className="inverse-value">
+              {formatAlpha(activeRun.trueAlpha)}
+            </span>
+          </div>
+          <div className="inverse-metric">
+            <span className="inverse-label">Abs Error</span>
+            <span className="inverse-value">
+              {formatAlpha(activeRun.absError)}
+            </span>
+          </div>
+          <div className="inverse-metric">
+            <span className="inverse-label">Rel Error</span>
+            <span className="inverse-value">
+              {typeof activeRun.relErrorPct === "number" &&
+              Number.isFinite(activeRun.relErrorPct)
+                ? `${activeRun.relErrorPct.toFixed(2)}%`
+                : "—"}
+            </span>
+          </div>
+          {(activeRun.noise !== null || activeRun.weight !== null) && (
             <div className="inverse-metric">
-              <span className="inverse-label">Estimated α</span>
-              <strong className="inverse-value est">
-                {formatAlpha(activeRun.estimatedAlpha)}
-              </strong>
+              <span className="inverse-label">Noise / Weight</span>
+              <span className="inverse-value">
+                {activeRun.noise ?? "—"} / {activeRun.weight ?? "—"}
+              </span>
             </div>
-            <div className="inverse-metric">
-              <span className="inverse-label">True α</span>
-              <strong className="inverse-value truth">
-                {formatAlpha(activeRun.trueAlpha)}
-              </strong>
-            </div>
-          </div>
-
-          <div className="inverse-bars">
-            <div className="inverse-bar-row">
-              <span>Est</span>
-              <div className="inverse-bar-track">
-                <div
-                  className="inverse-bar-fill est"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      (Math.abs(activeRun.estimatedAlpha) / maxScale) * 100
-                    )}%`,
-                  }}
-                />
-              </div>
-            </div>
-            <div className="inverse-bar-row">
-              <span>True</span>
-              <div className="inverse-bar-track">
-                <div
-                  className="inverse-bar-fill truth"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      (Math.abs(activeRun.trueAlpha) / maxScale) * 100
-                    )}%`,
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="inverse-footer">
-            <span>|Δα|: {formatAlpha(activeRun.absError)}</span>
-            {activeRun.relErrorPct !== null && (
-              <span>Err: {activeRun.relErrorPct.toFixed(2)}%</span>
-            )}
-          </div>
-        </>
+          )}
+        </div>
       )}
-    </section>
+    </aside>
   );
 }
