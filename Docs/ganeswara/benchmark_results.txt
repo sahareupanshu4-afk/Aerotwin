@@ -22,10 +22,10 @@ Evaluation times:
 
 Execution Time:
 ----------------------------------------
-Finite Difference    : 0.00059010 seconds
-PINN Inference       : 0.00213200 seconds
+Finite Difference    : 0.00057840 seconds
+PINN Inference       : 0.00155240 seconds
 
-FD / PINN Ratio      : 0.2768
+FD / PINN Ratio      : 0.3726
 
 Prediction Comparison:
 ----------------------------------------
