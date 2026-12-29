@@ -181,4 +181,27 @@ The AeroTwin backend was successfully containerized using Docker. The API, train
 - Complete remaining backend integration and validation.
 - Coordinate with the team for final project integration.
 - Document and test the final Docker setup.
+## Day 5 – December 29, 2026
 
+### Tasks Completed
+
+1. Rebuilt the AeroTwin backend Docker image successfully.
+2. Verified that the trained PINN model (`Pinn/pinn.pt`) was included in the Docker image.
+3. Started the backend container and tested the local API.
+4. Verified the `/health` endpoint returned `healthy`.
+5. Tested the `/predict` endpoint using sample input and received a temperature prediction.
+6. Verified that the `/inverse-results` endpoint returned saved inverse results from the local database.
+7. Checked the hosted Render API:
+   - `/health` – HTTP 200 OK.
+   - `/inverse-results` – HTTP 200 OK.
+   - `/predict` – Successfully returned a temperature prediction.
+
+### Prediction Verification
+
+Sample input: `[0.5, 0.1, 1.0, 0.5]`
+
+Hosted prediction: `0.6077614426612854`
+
+### Outcome
+
+Successfully verified Docker build, local API functionality, PINN prediction, inverse-results retrieval, and hosted Render API endpoints.
