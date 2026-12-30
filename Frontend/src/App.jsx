@@ -27,14 +27,15 @@ export function applyNeutralColors(geom) {
   geom.attributes.color.needsUpdate = true;
 }
 
-export function applyThermalColors(geom, temperatures, minTemp, maxTemp, tNorm = 0) {
+ export function applyThermalColors(geom, temperatures, minTemp, maxTemp, tNorm = 0) {
   const pos = geom.attributes.position;
   const colors = new Float32Array(pos.count * 3);
 
-  const cold = new THREE.Color('#2563eb');
-  const coolMid = new THREE.Color('#06b6d4');
-  const warmMid = new THREE.Color('#facc15');
-  const hot = new THREE.Color('#ef4444');
+  const cold = new THREE.Color('#0f4cff');
+  const coolMid = new THREE.Color('#00c2ff');
+  const warmMid = new THREE.Color('#ffe600');
+  const orange = new THREE.Color('#ff7300');
+  const hot = new THREE.Color('#e11d2e');
   const tmpColor = new THREE.Color();
 
   const range = maxTemp - minTemp;
@@ -42,17 +43,18 @@ export function applyThermalColors(geom, temperatures, minTemp, maxTemp, tNorm =
 
   for (let i = 0; i < pos.count; i++) {
     const temp = temperatures[i] ?? minTemp;
-    const raw = hasSpatialSpread
+    const t = hasSpatialSpread
       ? THREE.MathUtils.clamp((temp - minTemp) / range, 0, 1)
-      : tNorm;
-    const t = THREE.MathUtils.clamp(raw * 0.65 + tNorm * 0.35, 0, 1);
+      : THREE.MathUtils.clamp(tNorm, 0, 1);
 
-    if (t < 0.33) {
-      tmpColor.lerpColors(cold, coolMid, t / 0.33);
-    } else if (t < 0.66) {
-      tmpColor.lerpColors(coolMid, warmMid, (t - 0.33) / 0.33);
+    if (t < 0.25) {
+      tmpColor.lerpColors(cold, coolMid, t / 0.25);
+    } else if (t < 0.5) {
+      tmpColor.lerpColors(coolMid, warmMid, (t - 0.25) / 0.25);
+    } else if (t < 0.75) {
+      tmpColor.lerpColors(warmMid, orange, (t - 0.5) / 0.25);
     } else {
-      tmpColor.lerpColors(warmMid, hot, (t - 0.66) / 0.34);
+      tmpColor.lerpColors(orange, hot, (t - 0.75) / 0.25);
     }
 
     colors[i * 3] = tmpColor.r;

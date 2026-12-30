@@ -67,10 +67,11 @@ function normalizeRun(run, index) {
 
   return {
     id: String(rawId),
-    label: run.name ?? run.label ?? `Run #${rawId}`,
+    label: run.run_name ?? run.name ?? run.label ?? `Run #${rawId}`,
     timestamp: run.created_at ?? run.timestamp ?? null,
     noise: run.noise_level ?? run.noise ?? null,
     weight: run.data_weight ?? run.sensor_weight ?? null,
+    loss: toFiniteNumber(run.loss),
     estimatedAlpha,
     trueAlpha,
     absError,
@@ -176,8 +177,9 @@ export async function fetchTimeseries(x = 0.5, y = 0.5, z = 0.5, timeoutMs = 600
 }
 
 export async function fetchInverseRuns(timeoutMs = 15000, externalSignal) {
-  const endpoints = ["/runs", "/inverse-runs", "/inverse", "/inverse-results"];
+  const endpoints = ["/inverse-results", "/runs", "/inverse-runs", "/inverse"];
   let lastError = null;
+  let firstEmptyEndpoint = null;
 
   for (const path of endpoints) {
     const controller = new AbortController();
@@ -210,7 +212,14 @@ export async function fetchInverseRuns(timeoutMs = 15000, externalSignal) {
 
       const payload = await response.json();
       const runs = extractRawRuns(payload).map(normalizeRun).filter(Boolean);
-      return { runs, endpoint: path };
+
+      if (runs.length > 0) {
+        return { runs, endpoint: path };
+      }
+
+      if (!firstEmptyEndpoint) {
+        firstEmptyEndpoint = path;
+      }
     } catch (err) {
       if (err.name === "AbortError" && externalSignal?.aborted) {
         throw err;
@@ -225,6 +234,10 @@ export async function fetchInverseRuns(timeoutMs = 15000, externalSignal) {
         externalSignal.removeEventListener("abort", onExternalAbort);
       }
     }
+  }
+
+  if (firstEmptyEndpoint) {
+    return { runs: [], endpoint: firstEmptyEndpoint };
   }
 
   throw lastError || new Error("No saved inverse-run endpoint responded on the API.");
