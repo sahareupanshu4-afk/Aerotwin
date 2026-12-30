@@ -1,4 +1,4 @@
-# Week 3 – Day 3: Classical Curve Fit vs Inverse PINN
+# Week 3 - Day 3: Classical Curve Fit vs Inverse PINN
 
 ## 1. Objective
 
@@ -27,7 +27,7 @@ To compare the diffusion coefficient alpha estimated using classical curve fitti
 - True alpha: 1.0
 - Percentage error: 2.7035%
 - MAE: 0.557483
-- RMSE: 0.682619
+- RMSE: 0.682618
 - Training iterations: 10,000
 
 ## 5. Analysis
@@ -53,7 +53,7 @@ Note: This experiment uses a newly implemented 1D inverse PINN with trainable al
 Further experiments with different random seeds and training configurations are required to evaluate consistency and improve accuracy.
 
 
-## 7. Week 3 – Day 5: Finite Difference vs PINN Benchmark
+## 7. Week 3 - Day 5: Finite Difference vs PINN Benchmark
 
 ### Objective
 
@@ -75,8 +75,8 @@ The main goal of this experiment was to compare the execution time of the Finite
 
 | Method | Execution Time |
 |---|---:|
-| Finite Difference | 0.00057840 seconds |
-| PINN Inference | 0.00155240 seconds |
+| Finite Difference | 0.00080330 seconds |
+| PINN Inference | 0.00294460 seconds |
 
 ### Prediction Accuracy
 
@@ -87,9 +87,9 @@ The main goal of this experiment was to compare the execution time of the Finite
 
 ### Performance Analysis
 
-From the benchmark results, we observed that the Finite Difference method took approximately 0.5784 milliseconds to complete, while the PINN model took approximately 1.5524 milliseconds to generate its predictions.
+From the benchmark results, we observed that the Finite Difference method took approximately 0.8033 milliseconds to complete, while the PINN model took approximately 2.9446 milliseconds to generate its predictions.
 
-The FD/PINN ratio was 0.3726, which means the Finite Difference method was around 2.68 times faster than PINN inference in this experiment.
+The FD/PINN ratio was 0.2728, which means the Finite Difference method was around 3.67 times faster than PINN inference in this experiment.
 
 We also compared the temperature predictions from both methods. The MAE was 0.00137136 and the RMSE was 0.00174862. These results show that the PINN predictions were quite close to the Finite Difference results for the selected evaluation points.
 
