@@ -1,9 +1,9 @@
-
 # AeroTwin API Notes
 
 ## 1. API Endpoints
 
 ### GET /health
+
 Checks whether the API is running.
 
 **Response:**
@@ -12,6 +12,7 @@ Checks whether the API is running.
 ```
 
 ### POST /predict
+
 Uses the trained PINN model (`Pinn/pinn.pt`) to predict temperatures.
 
 It accepts four input parameters:
@@ -25,6 +26,7 @@ All input values must be between 0 and 1.
 The API uses a trained PyTorch model with 4 hidden layers and 64 neurons per layer to generate temperature predictions.
 
 ### GET /timeseries
+
 Returns temperature predictions over multiple time points at one fixed spatial location.
 
 It accepts:
@@ -43,6 +45,7 @@ It returns:
 The temperatures are predicted using the trained PINN model.
 
 ### POST /runs
+
 Saves a training run in the SQLite database.
 
 It accepts:
@@ -54,6 +57,7 @@ It accepts:
 It returns a success message, run ID, run name and status.
 
 ### GET /runs
+
 Retrieves all saved training runs from the database, including:
 - Run ID, name and status
 - Creation date and time
@@ -61,6 +65,7 @@ Retrieves all saved training runs from the database, including:
 - Saved loss values
 
 ### POST /inverse-results
+
 Saves inverse problem results in the SQLite database.
 
 It accepts:
@@ -69,6 +74,17 @@ It accepts:
 - `loss`: Final loss value
 
 It returns a success message, result ID, estimated alpha and loss.
+
+### GET /inverse-results
+
+Retrieves all saved inverse problem results from the SQLite database.
+
+It returns:
+- Result ID
+- Run name
+- Estimated thermal diffusivity (alpha)
+- Loss value
+- Creation date and time
 
 ## 2. How to Run the API
 
@@ -144,7 +160,68 @@ The following endpoints were tested using FastAPI Swagger UI:
 - `POST /runs` - Saves training run information.
 - `GET /runs` - Retrieves saved training runs.
 - `POST /inverse-results` - Successfully saved estimated alpha and loss (HTTP 200).
+- `GET /inverse-results` - Retrieves saved inverse problem results.
 
 Automated testing was performed using pytest.
 
 **Test result: 4 passed, 0 failed.**
+
+## 9. Docker Verification
+
+The backend was successfully built and tested using Docker.
+
+**Build Docker image:**
+
+```bash
+docker build -t aerotwin-backend .
+```
+
+**Run the Docker container:**
+
+```bash
+docker run -d --name aerotwin-api -p 8000:8000 aerotwin-backend
+```
+
+The Docker container starts the FastAPI backend on port 8000.
+
+The trained PINN model was verified inside the Docker image.
+
+The following endpoints were tested locally using the Docker container:
+
+- `GET /health` - Returned healthy status.
+- `POST /predict` - Successfully generated temperature predictions.
+- `GET /inverse-results` - Successfully retrieved inverse problem results.
+
+## 10. Hosted API Verification
+
+The hosted API was tested on Render.
+
+**Hosted API URL:**
+
+`https://aerotwin-km9h.onrender.com`
+
+The following endpoints were verified:
+
+- `GET /health` - HTTP 200 OK.
+- `POST /predict` - Successfully generated temperature predictions using the trained PINN model.
+- `GET /inverse-results` - HTTP 200 OK.
+
+**Prediction test input:**
+
+```json
+{
+  "points": [[0.5, 0.1, 1.0, 0.5]]
+}
+```
+
+**Observed prediction output:**
+
+```json
+{
+  "temperatures": [0.6077614426612854]
+}
+```
+
+The hosted `/inverse-results` endpoint returned an empty list during verification because no inverse results had been saved in the hosted database at that time.
+
+The local Docker API and hosted API were both successfully tested.
