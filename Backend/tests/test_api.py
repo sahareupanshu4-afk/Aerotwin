@@ -39,3 +39,33 @@ def test_invalid_point():
     )
 
     assert response.status_code == 400
+def test_temperature_timeseries():
+    response = client.get(
+        "/timeseries",
+        params={
+            "x": 0.5,
+            "y": 0.5,
+            "z": 0.5,
+            "steps": 21
+        }
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["point"] == {
+        "x": 0.5,
+        "y": 0.5,
+        "z": 0.5
+    }
+
+    assert len(data["times"]) == 21
+    assert len(data["temperatures"]) == 21
+
+    assert data["times"][0] == 0
+    assert data["times"][-1] == 1
+
+    assert all(
+        0 <= t <= 1 for t in data["times"]
+    )
