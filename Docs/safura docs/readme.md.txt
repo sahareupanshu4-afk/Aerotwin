@@ -116,4 +116,13 @@ npm install
 npm run dev
 ```
 -
- main
+ ## Dashboard Features
+
+- **3D Thermal Field & Time Slider:** Queries `/predict` across normalized blade coordinates and time steps.
+- **Temperature-Over-Time Chart:** Plots live probe temperatures from `/timeseries` (falling back to `/predict` probe points if `/timeseries` is unavailable).
+- **Inverse Result Panel (α):** Loads saved inverse runs from `/inverse-results` with run selection and null-safe formatting. Each saved run reports one blade-wide `estimated_alpha` value, so it changes when switching runs rather than across `(x, y, z, t)`.
+
+### Screenshots
+
+![AeroTwin Studio Dashboard](../Docs/safura/screenshots/dashboard.png)
+![Inverse Result Panel](../Docs/safura/screenshots/inverse-panel.png)
