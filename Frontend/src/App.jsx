@@ -6,6 +6,7 @@ import { fetchTemperatures } from "./api";
 import TempOverTimeChart from "./TempOverTimeChart";
 import InverseResultPanel from "./InverseResultPanel";
 import "./App.css";
+import BenchmarkChart from "./components/BenchmarkChart";
 
 
 export const TIME_STEPS = Array.from({ length: 21 }, (_, i) =>
@@ -436,14 +437,17 @@ export default function App() {
           <span className="hint-text">Drag to orbit â€¢ Scroll to zoom</span>
         </div>
 
-        <TempOverTimeChart
-          time={time}
-          retryCount={retryCount}
-          onSelectTime={(nextTime) => {
-            setIsPlaying(false);
-            setTime(nextTime);
-          }}
-        />
+        <div className="analytics-grid">
+  <TempOverTimeChart
+    time={time}
+    retryCount={retryCount}
+    onSelectTime={(nextTime) => {
+      setIsPlaying(false);
+      setTime(nextTime);
+    }}
+  />
+  <BenchmarkChart results={[]} />
+</div>
 
         <div className="legend-pill">
           <div className="legend-top">
