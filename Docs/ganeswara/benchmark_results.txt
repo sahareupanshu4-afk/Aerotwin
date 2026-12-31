@@ -1,0 +1,39 @@
+
+========================================
+       AEROTWIN BENCHMARK RESULTS
+========================================
+
+Comparison:
+Finite Difference vs Trained PINN
+
+Configuration:
+----------------------------------------
+Grid size             : 101
+Time levels           : 3
+Evaluation points     : 303
+Diffusion coefficient : 0.1
+Y coordinate          : 0.5
+Z coordinate          : 0.5
+Device                : cpu
+Repetitions           : 5
+
+Evaluation times:
+[0.01, 0.02, 0.05]
+
+Execution Time:
+----------------------------------------
+Finite Difference    : 0.00080330 seconds
+PINN Inference       : 0.00294460 seconds
+
+FD / PINN Ratio      : 0.2728
+
+Prediction Comparison:
+----------------------------------------
+MAE                  : 0.00137136
+RMSE                 : 0.00174862
+
+Note:
+PINN timing measures inference only.
+It does not include model training.
+
+========================================
