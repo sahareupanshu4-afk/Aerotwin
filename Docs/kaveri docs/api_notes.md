@@ -6,6 +6,11 @@
 
 Checks whether the API is running.
 
+**Example request:**
+```http
+GET /health
+```
+
 **Response:**
 ```json
 {"status": "healthy"}
@@ -23,26 +28,38 @@ It accepts four input parameters:
 
 All input values must be between 0 and 1.
 
-The API uses a trained PyTorch model with 4 hidden layers and 64 neurons per layer to generate temperature predictions.
+**Example request:**
+```json
+{
+  "points": [[0.5, 0.1, 1.0, 0.5]]
+}
+```
+
+**Example response:**
+```json
+{
+  "temperatures": [0.6077615022659302]
+}
+```
+
+The API uses a trained PyTorch model with 4 hidden layers and 64 neurons per layer.
 
 ### GET /timeseries
 
 Returns temperature predictions over multiple time points at one fixed spatial location.
 
+**Example request:**
+```http
+GET /timeseries?x=0.5&y=0.5&z=0.5&steps=5
+```
+
 It accepts:
-- `x`: X coordinate
-- `y`: Y coordinate
-- `z`: Z coordinate
+- `x`, `y`, `z`: Spatial coordinates
 - `steps`: Number of time points (default: 21)
 
-The coordinates must be between 0 and 1. The time points are evenly distributed between 0 and 1.
+The coordinates must be between 0 and 1. Time points are evenly distributed between 0 and 1.
 
-It returns:
-- Fixed spatial coordinates
-- List of time values
-- Corresponding predicted temperatures
-
-The temperatures are predicted using the trained PINN model.
+It returns the fixed spatial coordinates, time values and corresponding predicted temperatures.
 
 ### POST /runs
 
@@ -54,15 +71,9 @@ It accepts:
 - `parameters`: List of x, y, z and t values
 - `losses`: List of loss names and values
 
-It returns a success message, run ID, run name and status.
-
 ### GET /runs
 
-Retrieves all saved training runs from the database, including:
-- Run ID, name and status
-- Creation date and time
-- Saved parameters
-- Saved loss values
+Retrieves all saved training runs, including run ID, name, status, creation time, parameters and loss values.
 
 ### POST /inverse-results
 
@@ -73,56 +84,50 @@ It accepts:
 - `estimated_alpha`: Estimated thermal diffusivity
 - `loss`: Final loss value
 
-It returns a success message, result ID, estimated alpha and loss.
-
 ### GET /inverse-results
 
-Retrieves all saved inverse problem results from the SQLite database.
+Retrieves saved inverse problem results, including result ID, run name, estimated alpha, loss and creation time.
 
-It returns:
-- Result ID
-- Run name
-- Estimated thermal diffusivity (alpha)
-- Loss value
-- Creation date and time
+**Example request:**
+```http
+GET /inverse-results
+```
 
 ## 2. How to Run the API
 
-Open the terminal in the project root and run:
+From the project root, run:
 
 ```bash
 python -m uvicorn api:app --reload --app-dir Backend
 ```
 
-The API will start at:
+The API starts at:
 
 `http://127.0.0.1:8000`
 
 ## 3. API Documentation
 
-Open the following URL to access Swagger UI:
+Open Swagger UI:
 
 `http://127.0.0.1:8000/docs`
 
-It allows users to view and test the available API endpoints.
+Swagger UI allows users to view and test available API endpoints.
 
 ## 4. Trained PINN Model
 
-- Model architecture: Fully connected neural network.
+- Architecture: Fully connected neural network
 - Hidden layers: 4
 - Neurons per layer: 64
 - Framework: PyTorch
 - Model file: `Pinn/pinn.pt`
 
-The trained model is loaded when the API starts and is used for temperature predictions.
+The trained model is loaded when the API starts and used for temperature predictions.
 
 ## 5. Database Tables
 
 The project uses SQLite with SQLAlchemy.
 
 **Database location:** `Backend/database/aerotwin.db`
-
-The following tables are created:
 
 | Table | Purpose |
 |---|---|
@@ -131,7 +136,7 @@ The following tables are created:
 | `losses` | Stores loss names and values |
 | `inverse_results` | Stores estimated alpha and inverse problem loss |
 
-The database tables are automatically created when the API starts.
+Database tables are automatically created when the API starts.
 
 ## 6. Database Connection
 
@@ -151,24 +156,24 @@ The sensor dataset is stored in `data/sensor_data.csv`.
 
 ## 8. Endpoint Testing
 
-The following endpoints were tested using FastAPI Swagger UI:
+The following endpoints were tested:
 
 - `GET /health` - Successfully checked API status.
-- `POST /predict` - Generated temperature predictions using the trained PINN model.
+- `POST /predict` - Generated temperature predictions.
 - `POST /predict` - Correctly rejected invalid input values.
-- `GET /timeseries` - Successfully returned 21 time points and 21 corresponding temperature predictions (HTTP 200).
-- `POST /runs` - Saves training run information.
-- `GET /runs` - Retrieves saved training runs.
-- `POST /inverse-results` - Successfully saved estimated alpha and loss (HTTP 200).
-- `GET /inverse-results` - Retrieves saved inverse problem results.
+- `GET /timeseries` - Returned time-series predictions.
+- `POST /runs` - Saved training run information.
+- `GET /runs` - Retrieved saved training runs.
+- `POST /inverse-results` - Saved inverse problem results.
+- `GET /inverse-results` - Retrieved saved inverse problem results.
 
 Automated testing was performed using pytest.
 
-**Test result: 4 passed, 0 failed.**
+**Previous test result: 4 passed, 0 failed.**
 
 ## 9. Docker Verification
 
-The backend was successfully built and tested using Docker.
+The backend was built and tested using Docker.
 
 **Build Docker image:**
 
@@ -176,21 +181,22 @@ The backend was successfully built and tested using Docker.
 docker build -t aerotwin-backend .
 ```
 
-**Run the Docker container:**
+**Run the Docker container with persistent database storage:**
 
-```bash
-docker run -d --name aerotwin-api -p 8000:8000 aerotwin-backend
+```powershell
+docker run -d --name aerotwin-api -p 8000:8000 -v "${PWD}\Backend\database:/app/Backend/database" aerotwin-backend
 ```
 
 The Docker container starts the FastAPI backend on port 8000.
 
-The trained PINN model was verified inside the Docker image.
+The updated Docker image was successfully built and the container started successfully.
 
-The following endpoints were tested locally using the Docker container:
+The following endpoints were verified locally:
 
-- `GET /health` - Returned healthy status.
-- `POST /predict` - Successfully generated temperature predictions.
-- `GET /inverse-results` - Successfully retrieved inverse problem results.
+- `GET /health` - Returned `healthy`.
+- `POST /predict` - Returned temperature prediction `0.6077615022659302`.
+- `GET /inverse-results` - Retrieved saved inverse problem results.
+- `GET /timeseries` - Returned time-series predictions.
 
 ## 10. Hosted API Verification
 
@@ -202,9 +208,10 @@ The hosted API was tested on Render.
 
 The following endpoints were verified:
 
-- `GET /health` - HTTP 200 OK.
-- `POST /predict` - Successfully generated temperature predictions using the trained PINN model.
-- `GET /inverse-results` - HTTP 200 OK.
+- `GET /health` - Returned `healthy`.
+- `POST /predict` - Successfully generated temperature predictions.
+- `GET /inverse-results` - Endpoint responded, but returned an empty response (`{}`) in the PowerShell output.
+- `GET /timeseries` - Successfully returned time-series predictions.
 
 **Prediction test input:**
 
@@ -214,7 +221,7 @@ The following endpoints were verified:
 }
 ```
 
-**Observed prediction output:**
+**Observed hosted prediction:**
 
 ```json
 {
@@ -222,6 +229,16 @@ The following endpoints were verified:
 }
 ```
 
-The hosted `/inverse-results` endpoint returned an empty list during verification because no inverse results had been saved in the hosted database at that time.
+The local Docker prediction and hosted prediction were very close, confirming consistent model behaviour for the tested input.
 
-The local Docker API and hosted API were both successfully tested.
+The hosted inverse-results endpoint did not display saved records during verification. The local Docker database returned saved inverse results.
+
+## 11. Week 4 Day 1 Summary
+
+- Merged the latest changes from the main branch into the backend branch.
+- Built the updated Docker image successfully.
+- Started and verified the updated Docker container.
+- Tested all four main endpoints locally.
+- Verified the hosted Render API.
+- Confirmed that local and hosted PINN predictions were very close.
+- Updated API documentation with endpoint examples and deployment verification results.
