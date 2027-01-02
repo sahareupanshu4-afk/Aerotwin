@@ -40,16 +40,32 @@ training with 1000, 10000 and 100000 points per step on both devices.
 
 ## Scaling benchmark (same machine: Google Colab CPU vs Tesla T4)
 
-Ran `python Pinn/gpu_benchmark.py` (or `10` if you used 10 steps) on Google
-Colab so CPU and GPU were timed on the same machine, with warm-up steps and
-`torch.cuda.synchronize()`.
+Ran `python Pinn/gpu_benchmark.py` (50 timed steps per setting, 3 warm-up
+steps, `torch.cuda.synchronize()`) on Google Colab so CPU and GPU were timed
+on the same machine (`64 x 4` network, Adam `lr = 1e-3`).
 
-| Points per step | CPU (ms/step) | GPU T4 (ms/step) | Speed-up (`cpu / cuda`) |
+| Points per step | Colab CPU (ms/step) | Tesla T4 GPU (ms/step) | Speed-up (`cpu / cuda`) |
 |---:|---:|---:|---:|
-| 1,000 | <cpu_ms> | <cuda_ms> | <speedup_x>x |
-| 10,000 | <cpu_ms> | <cuda_ms> | <speedup_x>x |
-| 100,000 | <cpu_ms> | <cuda_ms> | <speedup_x>x |
+| 1,000 | 58.1 | 22.4 | 2.6x |
+| 10,000 | 468.8 | 23.0 | 20.4x |
+| 100,000 | 4,850.7 | 161.9 | 30.0x |
+
+A quick 10-step sanity check on the same Colab session showed the same trend
+(`2.3x`, `19.6x`, `29.9x`).
 
 ### What I found
-- At 1,000 points/step, <honest observation: e.g. GPU is slower/similar because launch overhead dominates>.
-- At 10,000 and 100,000 points/step, <honest observation: e.g. GPU becomes Xx faster because parallel matrix ops dominate>.
+- **Why GPU barely moved from 1,000 to 10,000 points (`22.4` -> `23.0 ms`):** at
+  1,000 points the T4 is under-utilized and dominated by kernel-launch overhead,
+  so increasing the batch 10x barely changed GPU time while CPU time jumped ~8x.
+- **Why `train.py` (1,000 points) was faster on my laptop CPU than Colab T4
+  earlier (`72 s` vs `104 s`):** my laptop's CPU (`12.9 ms/step` at 1,000 pts)
+  is faster than Colab's shared CPU (`58.1 ms/step`) and also slightly faster
+  than the T4's launch overhead at `n = 1,000` (`22.4 ms/step`).
+- **Real GPU payoff:** at `10,000` and `100,000` points/step, the T4 reaches
+  **20.4x** and **30.0x** over Colab's CPU (and even **~5.3x** and **~10.9x**
+  faster than my earlier laptop CPU timings: `121.4` and `1,762.7 ms/step`).
+
+### Limits
+- One Colab session (shared GPU/CPU load can vary slightly between runs).
+- Cross-machine comparison with my laptop CPU is only for context; the official
+  speed-up ratios (`2.6x`, `20.4x`, `30.0x`) come strictly from the same Colab run.

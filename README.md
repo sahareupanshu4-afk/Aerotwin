@@ -85,11 +85,11 @@ npm install
 ```bash
 python Pinn/train.py                 # 5,000 Adam steps (auto-uses CUDA if available)
 python Pinn/train.py 5000 lbfgs      # Adam followed by L-BFGS refinement (kept only if better)
-python Pinn/train.py 500             # quick test run (warning: overwrites Pinn/pinn.pt)
+python Pinn/train.py 500             # quick test run (saves Pinn/pinn_test.pt)
 python Pinn/inverse.py 5000 data/sensor_data.csv 1.0   # inverse discovery (w_data = 10 by default)
 python Pinn/gpu_benchmark.py         # CPU/GPU step-time benchmark -> Pinn/gpu_benchmark.csv
 python Pinn/audit.py                 # physics audit -> Pinn/audit.png
-python Pinn/compare_pinn_baseline.py # PINN vs analytical plot & metrics
+python -m Pinn.compare_pinn_baseline # PINN vs analytical plot & metrics
 ```
 
 ### Data
@@ -139,7 +139,7 @@ python Pinn/test_model.py
 python Pinn/test_physics_loss.py
 python Pinn/test_conditions.py
 pytest tests/test_solver.py
-cd Backend && pytest
+cd Backend && python -m pytest
 ```
 
 ### Loading the Trained Model Directly
@@ -186,18 +186,18 @@ All forward metrics are for the **test problem** (`alpha = 0.1`, unit cube, `t` 
 
 - **CPU run (laptop):** 72 s, relative L2 error **`4.97e-03` (~0.5%)**
 - **GPU run (Colab Tesla T4):** 104 s, relative L2 error **`2.63e-03`**, final loss `1.46e-05` *(slower at `n = 1,000` points/step due to GPU kernel-launch overhead on a small network)*
-- **L-BFGS refinement:** *to be added after Week 4 run*
+- **L-BFGS refinement (CPU):** `137 s` total (`122 s` Adam + `15 s` L-BFGS), fixed-point loss `4.31e-06`, relative L2 error **`1.27e-03` (0.13%)** — **3.9× better** than Adam alone (`4.97e-03`) on the same 5,000 unseen validation points.
 
 ### Validation & Physics Audit
 
-- **PINN vs analytical solution** (`100 × 100` grid, `y = z = 0.5`): MAE **`0.00210`**, RMSE **`0.00217`**, Max Error **`0.00454`**
+- **PINN vs analytical solution** (`100 × 100` grid, `y = z = 0.5`, after L-BFGS): MAE **`0.00032`**, RMSE **`0.00036`**, Max Error **`0.00184`** *(down from MAE `0.00210`, RMSE `0.00217`, Max `0.00454` with Adam alone)*
 - **Residual grid check** (`51 × 51`, autograd): Mean `|residual|` **`0.00267`**, RMS **`0.00339`**, Max **`0.01481`**
-- **Extrapolation audit** (trained on `t <= 1`, tested up to `t = 1.5`):
+- **Extrapolation audit** (trained on `t <= 1`, tested up to `t = 1.5`, after L-BFGS):
 
 | Region | Mean `|residual|` | Mean `|error|` |
 |---|---|---|
-| Inside training range (`t <= 1`) | 2.90e-03 | 2.10e-03 |
-| Outside training range (`t > 1`) | 1.24e-02 | 4.32e-03 |
+| Inside training range (`t <= 1`) | 1.47e-03 | 3.20e-04 |
+| Outside training range (`t > 1`) | 1.38e-02 | 2.29e-03 |
 
 ### Inverse Problem (true `alpha = 1.0`, noisy sensor data)
 
@@ -206,20 +206,24 @@ All forward metrics are for the **test problem** (`alpha = 0.1`, unit cube, `t` 
 | Saved `inverse_result.json` (15,000 steps) | — | 0.9622 | 3.8% |
 | Colab GPU (`Docs/upanshu docs/gpu.md`) | 10 | **0.9899** | **1.0%** |
 
-### Scaling Benchmark (`Pinn/gpu_benchmark.csv`)
+### Scaling Benchmark (`Pinn/gpu_benchmark.csv`, Google Colab — 50 steps/setting)
 
-| Points / Step | CPU (ms/step) | GPU (ms/step) | Speed-up |
+Measured on the **same machine** (Google Colab CPU vs Tesla T4 GPU, `64 × 4` network):
+
+| Points / Step | Colab CPU (ms/step) | Tesla T4 GPU (ms/step) | Speed-up |
 |---|---|---|---|
-| 1,000 | 12.9 | *TBD (Colab)* | *TBD* |
-| 10,000 | 121.4 | *TBD (Colab)* | *TBD* |
-| 100,000 | 1,762.7 | *TBD (Colab)* | *TBD* |
+| 1,000 | 58.1 | 22.4 | **2.6×** |
+| 10,000 | 468.8 | 23.0 | **20.4×** |
+| 100,000 | 4,850.7 | 161.9 | **30.0×** |
+
+At `1,000` points/step the GPU is limited by kernel-launch overhead (and barely slows down at `10,000` points). At larger collocation batches, GPU acceleration dominates — **30.0× faster** than Colab CPU at `100,000` points/step.
 
 ### Known Limitations
 
 - Forward model solves the smooth `sin(pi * x)` test problem mapped onto a normalized blade mesh, not full 3D turbine boundary conditions or physical 10-second scaling.
 - Core physics loss uses native PyTorch `autograd` rather than DeepXDE (kept in `requirements.txt` for reference/experiments).
 - Baseline forward metrics come from a single seed (`seed = 0`).
-- CPU vs GPU scaling and FD vs PINN inference benchmarks are being finalized in Week 4.
+- FD vs PINN inference benchmark is being finalized in Week 4.
 
 ## Git Workflow
 
