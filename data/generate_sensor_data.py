@@ -14,17 +14,13 @@ def generate_sensor_data():
     x = np.linspace(0, 1, 50)
     t = np.linspace(0, 1, 20)
 
-    X, time_grid = np.meshgrid(x, t)
-
-    # Fixed y and z coordinates
-    Y = np.full_like(X, 0.5)
-    Z = np.full_like(X, 0.5)
+    X, T = np.meshgrid(x, t)
 
     # Analytical temperature solution
     temperature = (
         PEAK_TEMPERATURE
         * np.sin(np.pi * X)
-        * np.exp(-TRUE_ALPHA * np.pi**2 * time_grid)
+        * np.exp(-TRUE_ALPHA * np.pi**2 * T)
     )
 
     # Add sensor noise
@@ -32,13 +28,11 @@ def generate_sensor_data():
     noise = rng.normal(0, NOISE_LEVEL, temperature.shape)
     temperature = temperature + noise
 
-    # Create sensor data
+    # Create sensor data with consistent column names
     data = pd.DataFrame({
         "x": X.flatten(),
-        "y": Y.flatten(),
-        "z": Z.flatten(),
-        "t": time_grid.flatten(),
-        "T": temperature.flatten()
+        "t": T.flatten(),
+        "temperature": temperature.flatten()
     })
 
     # Save CSV in the data folder
