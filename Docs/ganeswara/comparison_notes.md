@@ -1,23 +1,24 @@
-
 # Analytical vs Finite Difference Comparison
 
 ## Objective
-Compare the analytical solution with the
-finite-difference numerical solution.
+Compare the trained Physics-Informed Neural Network (PINN) with the analytical solution and evaluate its prediction accuracy.
 
-## Method
-1. Calculate the analytical temperature.
-2. Calculate the numerical temperature.
-3. Use the same position and time values.
-4. Plot both solutions on one graph.
+## Configuration
+- Diffusion coefficient (alpha): 0.1
+- Grid size: 100 x 100
+- Y coordinate: 0.5
+- Z coordinate: 0.5
+
+## Evaluation Metrics
+
+| Metric | Result |
+|---|---:|
+| Mean Absolute Error (MAE) | 0.00209962 |
+| Root Mean Square Error (RMSE) | 0.00216854 |
+| Maximum Error | 0.00454487 |
 
 ## Observation
-Both solutions should produce similar temperature
-distributions.
-
-Small differences may occur due to numerical
-approximation.
+The trained PINN produces predictions close to the analytical solution. The low MAE and RMSE indicate good prediction accuracy.
 
 ## Conclusion
-The comparison helps verify the accuracy of
-the finite-difference solver.
+The comparison demonstrates that the trained PINN approximates the analytical temperature distribution with relatively small prediction errors.

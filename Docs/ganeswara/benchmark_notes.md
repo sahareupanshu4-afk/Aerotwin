@@ -1,4 +1,4 @@
-﻿# Week 4 - FD vs PINN Benchmark
+# Week 4 - FD vs PINN Benchmark
 
 ## 1. Objective
 Compare the execution time and prediction accuracy of the Finite Difference (FD) solver and the trained Physics-Informed Neural Network (PINN).
@@ -21,7 +21,7 @@ Compare the execution time and prediction accuracy of the Finite Difference (FD)
 |---|---:|
 | FD execution time | 0.00308910 seconds |
 | PINN inference time | 0.00948150 seconds |
-| FD/PINN ratio | 0.3258 |
+| FD/PINN ratio (FD runtime / PINN runtime) | 0.3258 |
 | MAE | 0.00137136 |
 | RMSE | 0.00174862 |
 
