@@ -1,0 +1,6 @@
+INFO:     Will watch for changes in these directories: ['C:\\infotech internship\\project-1\\Aerotwin\\Backend']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [13560] using WatchFiles
+INFO:     Started server process [6344]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
